@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.1.5 — 01/12/2026
+- Questões de prova (concurso, residência, vestibular, ENADE) importadas entram "em revisão" e só aparecem para os alunos depois de aprovadas; reimportar não muda o status de quem já existe e o aviso da importação diz quantas ficaram aguardando.
+- Administração em duas abas: "Geral" (indicadores, questões difíceis, professores, importação) e "Revisão das questões" (com o número de pendentes); a revisão lista também as importadas, com a fonte.
+- Questões podem mostrar figuras (`![](url)` no texto) e novo script `scripts/baixar-enem.mjs` que gera JSONs de importação das provas do ENEM.
+- Alinhamentos: cabeçalho do resumo (botão "Resumos" e disciplina) e da questão ("Banco", "Questão 01/…" e "Salvar").
+
 ## 0.1.4 — 01/12/2026
 - Fonte das questões: origem (Questão Esmalte, professor, concurso, residência, vestibular, ENADE), banca, instituição, ano, cargo, número na prova e "adaptada" (`sql/004_fonte_questoes.sql`). A questão mostra a fonte abaixo do enunciado ("VUNESP · 2025 · Prefeitura de Itatiba-SP · …"), a lista mostra banca e ano, e o banco de questões ganhou filtros de Origem, Banca e Ano; a busca também procura na fonte.
 - Importação de conteúdo grava o bloco `fonte` de cada questão; questões de professores ficam com origem "professor".

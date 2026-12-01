@@ -83,6 +83,7 @@ async function conteudoCompleto() {
 const S = (v: unknown, max: number, padrao = '') => String(v ?? padrao).slice(0, max);
 const listaTexto = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)) : []);
 const ORIGENS = ['autoral', 'professor', 'concurso', 'residencia', 'vestibular', 'enade'];
+const DE_PROVA = ['concurso', 'residencia', 'vestibular', 'enade'];
 
 /**
  * Importa conteúdo no formato do front ({disciplinas, questoes, decks, resumos, pilulas}).
@@ -91,9 +92,11 @@ const ORIGENS = ['autoral', 'professor', 'concurso', 'residencia', 'vestibular',
  * Pílulas, quando enviadas, substituem todas as existentes.
  */
 export async function importarConteudo(o: any) {
+  // Questões de prova (concurso, residência, vestibular, ENADE) novas entram "em_revisao"; as demais, publicadas.
   if (!o || typeof o !== 'object') throw Object.assign(new Error('O JSON precisa ser um objeto com disciplinas, questoes, decks, resumos e/ou pilulas.'), { status: 400 });
   const avisos: string[] = [];
   const n = { disciplinas: 0, questoes: 0, decks: 0, cards: 0, resumos: 0, pilulas: 0 };
+  let emRevisao = 0;
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
@@ -128,10 +131,13 @@ export async function importarConteudo(o: any) {
       if (f.origem && origem !== f.origem) avisos.push(`${onde}: origem "${f.origem}" inválida, gravada como "autoral".`);
       const txtOuNulo = (v: unknown, max: number) => (v ? S(v, max) : null);
       const int = (v: unknown) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : null);
+      // Questão de prova nova vai para a fila de revisão; reimportar não muda o status de quem já existe
+      const revisar = DE_PROVA.includes(origem);
+      const [ja] = await conn.query<any[]>('SELECT 1 FROM questoes WHERE id = ?', [S(q.id, 40)]);
       await conn.query(
         `INSERT INTO questoes (id, disciplina_id, assunto, nivel, dificuldade, enunciado, alternativas, correta, comentarios, explicacao,
-           origem, banca, instituicao, ano, cargo, numero_questao, adaptada, ativo)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           origem, banca, instituicao, ano, cargo, numero_questao, adaptada, ativo, status, enviado_em)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${revisar ? 'NOW()' : 'NULL'})
          ON DUPLICATE KEY UPDATE disciplina_id = VALUES(disciplina_id), assunto = VALUES(assunto), nivel = VALUES(nivel), dificuldade = VALUES(dificuldade),
            enunciado = VALUES(enunciado), alternativas = VALUES(alternativas), correta = VALUES(correta), comentarios = VALUES(comentarios),
            explicacao = VALUES(explicacao), origem = VALUES(origem), banca = VALUES(banca), instituicao = VALUES(instituicao), ano = VALUES(ano),
@@ -139,9 +145,10 @@ export async function importarConteudo(o: any) {
         [S(q.id, 40), q.disc, S(q.assunto, 120, 'Geral'), S(q.nivel, 30, 'Graduação'), [1, 2, 3].includes(q.dif) ? q.dif : 2, q.enunciado,
           JSON.stringify(alts), q.correta, JSON.stringify(listaTexto(q.coment)), S(q.explicacao, 5000),
           origem, txtOuNulo(f.banca, 60), txtOuNulo(f.instituicao, 120), int(f.ano), txtOuNulo(f.cargo, 120), int(f.numero), f.adaptada ? 1 : 0,
-          q.ativo === false ? 0 : 1],
+          q.ativo === false ? 0 : 1, revisar ? 'em_revisao' : 'publicada'],
       );
       n.questoes++;
+      if (revisar && !ja.length) emRevisao++;
     }
 
     for (const [i, d] of (Array.isArray(o.decks) ? o.decks : []).entries()) {
@@ -207,5 +214,6 @@ export async function importarConteudo(o: any) {
     conn.release();
   }
   limparCacheConteudo();
+  if (emRevisao) avisos.unshift(`${emRevisao} questões de prova ficaram aguardando revisão (Administração › Revisão de questões).`);
   return { importado: n, avisos };
 }

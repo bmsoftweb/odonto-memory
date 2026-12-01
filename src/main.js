@@ -4,7 +4,10 @@ let C = { disciplinas: [], questoes: [], decks: [], resumos: [], pilulas: [] };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+const fmt = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+  .replace(/!\[[^\]]*\]\((https:\/\/[^)\s]+)\)/g, '<img class="qimg" src="$1" alt="Figura da questão" loading="lazy">').replace(/\n/g, '<br>');
+// Texto puro para listas: figura vira "[figura]"
+const semImg = s => String(s ?? '').replace(/!\[[^\]]*\]\([^)]*\)/g, '[figura]');
 const L = 'ABCDE';
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const hoje = () => iso(new Date());
@@ -170,7 +173,7 @@ const novoUi = () => ({
   ia: { msgs: [], busy: false, ctx: null, discCtx: '' },
   imp: { msg: '', conf: '', resumo: null, carregando: false, importando: false, msgPerfil: '', msgSenha: '' },
   aut: { lista: null, carregando: false, filtro: '', edit: null, conf: false, salvando: false },
-  rev: { lista: null, carregando: false, abre: '', recusa: '', usu: null, busca: '' },
+  rev: { lista: null, carregando: false, abre: '', recusa: '', usu: null, busca: '', aba: 'geral' },
   ass: { dados: null, carregando: false, conf: false, enviando: '' },
   alu: { dados: null, carregando: false, busca: '', sit: 'ativos', perfil: '', por: 20, pagina: 1, sel: '', edit: null, conf: '' }
 });
@@ -264,7 +267,7 @@ function listaQ() {
   const l = filtra(ui.q.f);
   $('#qcount').textContent = l.length + (l.length === 1 ? ' questão' : ' questões');
   $('#qgo').disabled = $('#qrand').disabled = !l.length;
-  $('#qres').innerHTML = l.length ? l.map(q => `<button type="button" class="qrow" data-act="abrirq" data-id="${esc(q.id)}"><i class="dot" style="background:${disc(q.disc).cor}"></i><span><span class="t">${esc(q.enunciado)}</span><span class="small">${esc(disc(q.disc).nome)} · ${esc(q.assunto)} · ${esc(q.nivel)}${q.fonte && q.fonte.banca ? ` · ${esc(q.fonte.banca)}${q.fonte.ano ? ' ' + q.fonte.ano : ''}` : ''}</span></span>${stTag(q)}</button>`).join('') : '<div class="empty">Nenhuma questão com esses filtros.</div>';
+  $('#qres').innerHTML = l.length ? l.map(q => `<button type="button" class="qrow" data-act="abrirq" data-id="${esc(q.id)}"><i class="dot" style="background:${disc(q.disc).cor}"></i><span><span class="t">${esc(semImg(q.enunciado))}</span><span class="small">${esc(disc(q.disc).nome)} · ${esc(q.assunto)} · ${esc(q.nivel)}${q.fonte && q.fonte.banca ? ` · ${esc(q.fonte.banca)}${q.fonte.ano ? ' ' + q.fonte.ano : ''}` : ''}</span></span>${stTag(q)}</button>`).join('') : '<div class="empty">Nenhuma questão com esses filtros.</div>';
 }
 V.questoes = () => {
   if (ui.q.ses) return ui.q.ses.fim ? fimSessao() : solver();
@@ -300,10 +303,10 @@ function solver() {
   const naCad = Object.keys(st.cad).filter(c => st.cad[c].includes(q.id));
   main.innerHTML = `<div class="solver">
   <div class="qhead">
-    <button type="button" class="btn ghost sm" data-act="sairq">${ic('back')}Banco</button>
+    <button type="button" class="btn ghost sm" data-act="sairq">${ic('back')}<span>Banco</span></button>
     <span class="qnum">Questão ${String(s.i + 1).padStart(2, '0')}/${String(s.ids.length).padStart(2, '0')}</span>
     <span class="sp"></span>
-    <div class="pop"><button type="button" class="btn sm" data-act="qmenu" aria-expanded="${ui.q.menu}">${ic('mark')}${naCad.length ? 'Salva' : 'Salvar'}</button>
+    <div class="pop"><button type="button" class="btn sm" data-act="qmenu" aria-expanded="${ui.q.menu}">${ic('mark')}<span>${naCad.length ? 'Salva' : 'Salvar'}</span></button>
       ${ui.q.menu ? `<div class="menu">${Object.keys(st.cad).map(c => `<label><input type="checkbox" data-chg="cad" data-n="${esc(c)}" ${naCad.includes(c) ? 'checked' : ''}>${esc(c)}</label>`).join('')}</div>` : ''}</div>
   </div>
   <div class="row"><span class="tag"><i class="dot" style="background:${d.cor}"></i>${esc(d.nome)}</span><span class="tag">· ${esc(q.assunto)}</span><span class="tag">· ${esc(q.nivel)}</span><span class="tag">· ${DIFS[q.dif] || ''}</span>${done ? (ans === q.correta ? '<span class="st ok">Correto</span>' : '<span class="st err">Errado</span>') : ''}</div>
@@ -443,8 +446,8 @@ V.resumos = () => {
 function artigo() {
   const r = RES().find(x => x.id === ui.res.open); if (!r) { ui.res.open = null; return V.resumos(); }
   const lido = st.lidos.includes(r.id), qs = (r.questoes || []).filter(qById);
-  main.innerHTML = `<article class="article"><button type="button" class="btn ghost sm" data-act="fechares">${ic('back')}Resumos</button>
-  <p class="tag" style="margin-top:14px"><i class="dot" style="background:${disc(r.disc).cor}"></i>${esc(disc(r.disc).nome)} · ${r.min || 5} min</p>
+  main.innerHTML = `<article class="article"><div class="row"><button type="button" class="btn ghost sm" data-act="fechares">${ic('back')}Resumos</button>
+  <span class="tag"><i class="dot" style="background:${disc(r.disc).cor}"></i>${esc(disc(r.disc).nome)} · ${r.min || 5} min</span></div>
   <h1 style="margin-top:6px">${esc(r.titulo)}</h1>${r.intro ? `<p class="lead">${fmt(r.intro)}</p>` : ''}
   ${(r.secoes || []).map(s => `<h2>${esc(s.t)}</h2>${s.p ? `<p>${fmt(s.p)}</p>` : ''}${s.lista ? `<ul>${s.lista.map(x => `<li>${fmt(x)}</li>`).join('')}</ul>` : ''}${s.tabela ? `<div class="scroll"><table class="stack"><thead><tr>${s.tabela.cab.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.tabela.linhas.map(l => `<tr>${l.map(c => `<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}`).join('')}
   ${r.macetes && r.macetes.length ? `<div class="mac"><h3>Macetes</h3><ul>${r.macetes.map(m => `<li>${fmt(m)}</li>`).join('')}</ul></div>` : ''}
@@ -693,7 +696,7 @@ V.autoria = () => {
   const filtros = [['', 'Todas', todas.length], ...Object.entries(STATUS_Q).map(([k, v]) => [k, v[0], todas.filter(q => q.status === k).length])];
   main.innerHTML = `<div class="head"><div><h1>Minhas questões</h1><p>Depois de aprovadas na revisão, entram no banco de todos os alunos com o seu nome.</p></div><button type="button" class="btn pri" data-act="autnova">Nova questão</button></div>
   <div class="row" style="margin-bottom:14px">${filtros.map(([k, n, c]) => `<button type="button" class="chip" data-act="autfiltro" data-v="${k}" aria-pressed="${A.filtro === k}">${n} <b>${c}</b></button>`).join('')}</div>
-  ${!A.lista ? '<p class="mut">Carregando…</p>' : l.length ? `<div class="qlist">${l.map(q => `<button type="button" class="qrow" data-act="autabre" data-id="${esc(q.id)}"><i class="dot" style="background:${disc(q.disc).cor}"></i><span><span class="t">${esc(q.enunciado)}</span><span class="small">${esc(disc(q.disc).nome)} · ${esc(q.assunto)} · ${esc(q.nivel)} · ${dataBr(q.atualizado)}${q.status === 'recusada' && q.motivo ? ` · <b style="color:var(--err)">Motivo: ${esc(q.motivo)}</b>` : ''}</span></span>${stQ(q.status)}</button>`).join('')}</div>`
+  ${!A.lista ? '<p class="mut">Carregando…</p>' : l.length ? `<div class="qlist">${l.map(q => `<button type="button" class="qrow" data-act="autabre" data-id="${esc(q.id)}"><i class="dot" style="background:${disc(q.disc).cor}"></i><span><span class="t">${esc(semImg(q.enunciado))}</span><span class="small">${esc(disc(q.disc).nome)} · ${esc(q.assunto)} · ${esc(q.nivel)} · ${dataBr(q.atualizado)}${q.status === 'recusada' && q.motivo ? ` · <b style="color:var(--err)">Motivo: ${esc(q.motivo)}</b>` : ''}</span></span>${stQ(q.status)}</button>`).join('')}</div>`
     : `<div class="empty">${todas.length ? 'Nenhuma questão nesta situação.' : 'Você ainda não escreveu questões. Clique em "Nova questão".'}</div>`}`;
 };
 function editorQ() {
@@ -740,27 +743,32 @@ V.admin = () => {
   const RV = ui.rev;
   if (!RV.lista && !RV.carregando) carregaRev();
   const k = (v, t) => `<div class="kpi"><b>${v ?? '—'}</b><span>${t}</span></div>`;
-  const revisao = `<section class="sec card"><h2>Revisão de questões${RV.lista && RV.lista.length ? ` <span class="badge">${RV.lista.length}</span>` : ''}</h2><p class="small" style="margin:4px 0 12px">Questões enviadas pelos professores. Aprovadas entram no banco de todos os alunos; recusadas voltam para o professor com o motivo.</p>
+  const revisao = `<section class="sec card"><h2>Revisão de questões${RV.lista && RV.lista.length ? ` <span class="badge">${RV.lista.length}</span>` : ''}</h2><p class="small" style="margin:4px 0 12px">Questões enviadas pelos professores e questões de prova importadas. Aprovadas entram no banco de todos os alunos; recusadas voltam para o professor com o motivo (as importadas só ficam fora do banco).</p>
     ${!RV.lista ? '<p class="mut">Carregando…</p>' : RV.lista.length ? `<div class="grid">${RV.lista.map(q => `<div class="revq">
-      <div class="row"><span class="tag"><i class="dot" style="background:${disc(q.disc).cor}"></i>${esc(disc(q.disc).nome)}</span><span class="tag">· ${esc(q.assunto)} · ${esc(q.nivel)} · ${DIFS[q.dif]}</span><span class="sp"></span><span class="small">${esc(q.autor)} · enviada em ${dataBr(q.enviado)}</span></div>
+      <div class="row"><span class="tag"><i class="dot" style="background:${disc(q.disc).cor}"></i>${esc(disc(q.disc).nome)}</span><span class="tag">· ${esc(q.assunto)} · ${esc(q.nivel)} · ${DIFS[q.dif]}</span><span class="sp"></span><span class="small">${q.autor ? esc(q.autor) + ' · enviada' : 'Importada'} em ${dataBr(q.enviado)}</span></div>
+      ${!q.autor && fonteTxt(q) ? `<p class="small autor">${ic('book')}${esc(fonteTxt(q))}</p>` : ''}
       ${qPreview(q)}
-      ${RV.recusa === q.id ? `<form class="grid" style="gap:8px;margin-top:12px" data-form="revrecusa" data-id="${esc(q.id)}"><label class="f">Motivo da recusa (o professor vai ver)<textarea name="motivo" required maxlength="500"></textarea></label><div class="row"><button class="btn" style="color:var(--err)">Recusar</button><button type="button" class="btn ghost" data-act="revcancela">Cancelar</button></div></form>`
+      ${RV.recusa === q.id ? `<form class="grid" style="gap:8px;margin-top:12px" data-form="revrecusa" data-id="${esc(q.id)}"><label class="f">Motivo da recusa${q.autor ? ' (o professor vai ver)' : ''}<textarea name="motivo" required maxlength="500"></textarea></label><div class="row"><button class="btn" style="color:var(--err)">Recusar</button><button type="button" class="btn ghost" data-act="revcancela">Cancelar</button></div></form>`
         : `<div class="row" style="margin-top:12px"><button type="button" class="btn pri" data-act="revaprova" data-id="${esc(q.id)}">Aprovar e publicar</button><button type="button" class="btn" data-act="revrecusa" data-id="${esc(q.id)}">Recusar…</button></div>`}
-    </div>`).join('')}</div>` : '<p class="mut">Nenhuma questão aguardando revisão.</p>'}</section>
-  <section class="sec card"><h2>Professores parceiros</h2><p class="small" style="margin:4px 0 12px">O professor cria a conta normalmente; depois procure pelo nome ou e-mail e torne-o professor. Ele passa a ver "Minhas questões".</p>
+    </div>`).join('')}</div>` : '<p class="mut">Nenhuma questão aguardando revisão.</p>'}</section>`;
+  const professores = `<section class="sec card"><h2>Professores parceiros</h2><p class="small" style="margin:4px 0 12px">O professor cria a conta normalmente; depois procure pelo nome ou e-mail e torne-o professor. Ele passa a ver "Minhas questões".</p>
     <form class="row" data-form="usubusca" style="margin-bottom:12px"><input type="search" name="b" value="${esc(RV.busca)}" placeholder="Nome ou e-mail" style="flex:1;max-width:420px"><button class="btn">Buscar</button>${RV.busca ? '<button type="button" class="btn ghost" data-act="usulimpa">Ver professores</button>' : ''}</form>
     ${!RV.usu ? '<p class="mut">Carregando…</p>' : RV.usu.length ? `<table class="stack"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Publicadas</th><th></th></tr></thead><tbody>${RV.usu.map(u => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${u.perfil === 'professor' ? 'Professor' : u.perfil === 'admin' ? 'Administrador' : 'Aluno'}</td><td class="num">${u.publicadas}</td><td style="text-align:right">${u.perfil === 'admin' ? '' : u.perfil === 'professor' ? `<button type="button" class="btn sm" data-act="usuperfil" data-id="${u.id}" data-p="aluno">Remover professor</button>` : `<button type="button" class="btn sm pri" data-act="usuperfil" data-id="${u.id}" data-p="professor">Tornar professor</button>`}</td></tr>`).join('')}</tbody></table>`
       : `<p class="mut">${RV.busca ? 'Ninguém encontrado.' : 'Nenhum professor ainda. Busque pelo nome ou e-mail.'}</p>`}</section>`;
+  const pend = RV.lista ? RV.lista.length : 0;
+  const aba = (id, nome) => `<button type="button" role="tab" data-act="admaba" data-v="${id}" aria-selected="${RV.aba === id}">${nome}</button>`;
   main.innerHTML = `<div class="head"><div><h1>Administração</h1><p>Alunos, uso e conteúdo da plataforma.</p></div><button type="button" class="btn sm" data-act="admrecarrega">Atualizar</button></div>
-  ${revisao}
+  <div class="abas" role="tablist">${aba('geral', 'Geral')}${aba('revisao', `Revisão das questões${pend ? ` <span class="badge">${pend}</span>` : ''}`)}</div>
+  ${RV.aba === 'revisao' ? revisao : `
   ${R && R.erro ? `<div class="empty">${esc(R.erro)}</div>` : R ? `<div class="kpis sec"><a class="kpi link" href="#alunos" title="Ver e manter os usuários"><b>${R.alunos.alunos ?? '—'}</b><span>usuários cadastrados ›</span></a>${k(R.alunos.ativos7d, 'ativos em 7 dias')}${k(R.alunos.novos7d, 'novos em 7 dias')}${k(R.alunos.assinantes, 'assinantes')}${k(R.respostas.hoje, 'respostas hoje')}${k(R.respostas.respostas, 'respostas no total')}</div>
   <div class="kpis" style="margin-top:12px">${k(R.conteudo.questoes, 'questões')}${k(R.conteudo.decks, 'baralhos')}${k(R.conteudo.cards, 'flashcards')}${k(R.conteudo.resumos, 'resumos')}${k(R.conteudo.pilulas, 'pílulas')}</div>
   <section class="sec card"><h2>Questões mais difíceis</h2><p class="small" style="margin:4px 0 10px">Primeira tentativa, com 5 ou mais respostas. Acerto muito baixo pode indicar gabarito errado.</p>${R.dificeis.length ? `<table class="stack"><thead><tr><th>Questão</th><th>Assunto</th><th>Respostas</th><th>Acerto</th></tr></thead><tbody>${R.dificeis.map(d => `<tr><td>${esc(d.id)}</td><td>${esc(d.assunto)}</td><td class="num">${d.n}</td><td class="num">${d.acerto}%</td></tr>`).join('')}</tbody></table>` : '<p class="mut">Ainda sem respostas suficientes.</p>'}</section>` : '<p class="mut">Carregando…</p>'}
+  ${professores}
   <div class="grid g2 sec">
     <form class="card grid" style="gap:12px;align-content:start" data-form="imp"><h2>Importar conteúdo</h2><p class="small">Vale para todos os alunos. Reimportar o mesmo id atualiza o item; pílulas enviadas substituem as atuais.</p><label class="f">Arquivo .json<input type="file" accept=".json,application/json" data-chg="impfile"></label><label class="f">Ou cole o JSON<textarea name="j" id="impj" style="min-height:160px;font-family:ui-monospace,monospace;font-size:13px"></textarea></label><button class="btn pri" ${I.importando ? 'disabled' : ''}>${I.importando ? 'Importando…' : 'Importar'}</button>${I.msg ? `<p role="status" style="white-space:pre-wrap">${esc(I.msg)}</p>` : ''}</form>
     <div class="card"><div class="row"><h2>Formato</h2><span class="sp"></span><button type="button" class="btn sm" data-act="copiarex">Copiar exemplo</button></div>
       <p class="small" style="margin:6px 0 10px">Disciplinas atuais: ${DISC.map(d => `<b>${esc(d.id)}</b> ${esc(d.nome)}`).join(', ')}. "correta" começa em 0 (A = 0). Disciplina nova precisa vir em "disciplinas".</p><pre>${esc(EXEMPLO)}</pre></div>
-  </div>`;
+  </div>`}`;
 };
 
 /* ---------- entrar / cadastro ---------- */
@@ -896,6 +904,7 @@ const ACT = {
   copiarprog: async () => { try { await navigator.clipboard.writeText(JSON.stringify(st)); toast('Progresso copiado.'); } catch (e) { toast('Não foi possível copiar.'); } },
   sair: () => { $('#sheet').hidden = true; push(); sair('Você saiu da sua conta.'); },
   auth: b => telaAuth(b.dataset.m),
+  admaba: b => { ui.rev.aba = b.dataset.v; render(); },
   admrecarrega: () => { ui.imp.resumo = null; ui.rev.lista = null; render(); },
   assatualiza: () => { ui.ass.dados = null; render(); },
   asscancela: () => { ui.ass.conf = true; render(); },

@@ -97,6 +97,10 @@ main:focus{outline:none}
 .sp{flex:1}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;font-size:13px;min-height:36px}
 .chip[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:var(--onpri)}
+.abas{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.abas button{display:inline-flex;align-items:center;gap:6px;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 14px;color:var(--mut);font-weight:600;white-space:nowrap;cursor:pointer}
+.abas button:hover{color:var(--ink)}
+.abas button[aria-selected=true]{color:var(--pri);border-bottom-color:var(--pri)}
 .dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
 .tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
 label.f{display:grid;gap:4px;font-size:12px;color:var(--mut)}
@@ -154,8 +158,10 @@ textarea{min-height:90px;resize:vertical}
 /* resolver */
 .solver{}
 .qhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.qhead .qnum,.qhead .btn>span{display:inline-block;text-box:trim-both cap alphabetic} /* centraliza pela altura das maiúsculas: texto pequeno do botão e título grande na mesma linha visual */
 .qnum{font:600 18.5px Jost,system-ui,sans-serif}
 .enun{font-size:15.5px;line-height:1.6;margin:8px 0 18px}
+.qimg{display:block;max-width:100%;height:auto;margin:8px 0;border-radius:8px;background:#fff}
 .alts{display:grid;gap:10px}
 .alt{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start;text-align:left;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);width:100%}
 .alt:not([disabled]):hover{border-color:var(--pri)}

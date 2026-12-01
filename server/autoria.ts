@@ -6,6 +6,7 @@ import { limparCacheConteudo } from './conteudo.js';
 /**
  * Questões escritas por professores parceiros.
  * Fluxo: rascunho → em_revisao → publicada (aprovada pelo admin) ou recusada (volta para o professor corrigir).
+ * Questões de prova importadas (sem autor) também entram na revisão do admin.
  * Só as publicadas chegam aos alunos (carregarConteudo).
  */
 type Rota = (req: Request, res: Response) => Promise<unknown>;
@@ -59,6 +60,9 @@ const paraFront = (q: any) => ({
   correta: Number(q.correta),
   coment: lerJson<string[]>(q.comentarios, []),
   explicacao: q.explicacao || '',
+  ...(q.banca || q.instituicao
+    ? { fonte: { banca: q.banca || '', instituicao: q.instituicao || '', ano: q.ano || null, cargo: q.cargo || '', adaptada: !!q.adaptada } }
+    : {}),
   status: q.status,
   motivo: q.motivo_recusa || '',
   enviado: q.enviado_em,
@@ -119,7 +123,7 @@ export function registrarRotasAutoria(app: Express) {
   // ---------- administrador: revisão ----------
   app.get('/api/admin/revisao', exigirAdmin, h(async (_req, res) => {
     const [rows] = await pool.query<any[]>(
-      `SELECT q.*, a.nome AS autor_nome, a.email AS autor_email FROM questoes q JOIN alunos a ON a.id = q.autor_id
+      `SELECT q.*, a.nome AS autor_nome, a.email AS autor_email FROM questoes q LEFT JOIN alunos a ON a.id = q.autor_id
         WHERE q.status = 'em_revisao' ORDER BY q.enviado_em`,
     );
     res.json({ questoes: rows.map(paraFront) });
