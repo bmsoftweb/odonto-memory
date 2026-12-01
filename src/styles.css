@@ -102,6 +102,7 @@ main:focus{outline:none}
 label.f{display:grid;gap:4px;font-size:12px;color:var(--mut)}
 select,input[type=email],input[type=password],input[type=text],input[type=date],input[type=number],input[type=search],textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:14.5px;color:var(--ink)}
 @media(pointer:coarse){select,input[type=email],input[type=password],input[type=text],input[type=date],input[type=number],input[type=search],textarea{font-size:16px}} /* iPhone dá zoom ao focar campo com fonte < 16px */
+select{appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8580' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:14px;cursor:pointer} /* chevron fino no lugar da seta nativa, com folga da borda */
 textarea{min-height:90px;resize:vertical}
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin-bottom:14px}
 .bar{height:8px;background:var(--bg2);border-radius:99px;overflow:hidden}

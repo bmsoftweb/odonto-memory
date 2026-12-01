@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import type { Express, Request, Response } from 'express';
 import { pool } from './db.js';
-import { ehAdmin, ehProfessor, exigirAdmin } from './auth.js';
+import { ADMINS, ehAdmin, ehProfessor, exigirAdmin } from './auth.js';
 import { asaasConfigurado, cpfValido, DIAS_TESTE } from './assinatura.js';
 
 /** Manutenção de alunos pelo administrador (tela "Alunos", aberta pelo indicador "alunos cadastrados") */
@@ -49,7 +49,7 @@ function dados(b: any, novo: boolean) {
 
 async function buscar(id: number) {
   const [r] = await pool.query<any[]>(`SELECT ${CAMPOS} FROM alunos a WHERE a.id = ?`, [id]);
-  if (!r.length) throw erro('Aluno não encontrado.', 404);
+  if (!r.length) throw erro('Usuário não encontrado.', 404);
   return r[0];
 }
 
@@ -63,6 +63,11 @@ export function registrarRotasAlunos(app: Express) {
     if (busca) { where.push('(a.nome LIKE ? OR a.email LIKE ? OR a.cpf LIKE ?)'); args.push(`%${busca}%`, `%${busca}%`, `%${busca.replace(/\D/g, '') || busca}%`); }
     if (situacao === 'ativos') where.push('a.ativo = 1');
     else if (situacao === 'inativos') where.push('a.ativo = 0');
+    // Administrador também é quem está em ADMIN_EMAILS (mesma regra do ehAdmin)
+    const ehAdm = `(a.perfil = 'admin' OR LOWER(a.email) IN (?))`, adms = ADMINS.length ? ADMINS : [''];
+    const perfil = String(req.query.perfil || '');
+    if (perfil === 'admin') { where.push(ehAdm); args.push(adms); }
+    else if (perfil === 'aluno' || perfil === 'professor') { where.push(`a.perfil = ? AND NOT ${ehAdm}`); args.push(perfil, adms); }
     const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
     const [[t]] = await pool.query<any[]>(`SELECT COUNT(*) AS n FROM alunos a ${w}`, args);
     const [rows] = await pool.query<any[]>(`SELECT ${CAMPOS} FROM alunos a ${w} ORDER BY a.nome LIMIT ? OFFSET ?`, [...args, por, (pagina - 1) * por]);

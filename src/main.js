@@ -170,7 +170,8 @@ const novoUi = () => ({
   imp: { msg: '', conf: '', resumo: null, carregando: false, importando: false, msgPerfil: '', msgSenha: '' },
   aut: { lista: null, carregando: false, filtro: '', edit: null, conf: false, salvando: false },
   rev: { lista: null, carregando: false, abre: '', recusa: '', usu: null, busca: '' },
-  ass: { dados: null, carregando: false, conf: false, enviando: '' }
+  ass: { dados: null, carregando: false, conf: false, enviando: '' },
+  alu: { dados: null, carregando: false, busca: '', sit: 'ativos', perfil: '', por: 20, pagina: 1, sel: '', edit: null, conf: '' }
 });
 let ui = novoUi();
 const V = {};
@@ -739,7 +740,7 @@ V.admin = () => {
       : `<p class="mut">${RV.busca ? 'Ninguém encontrado.' : 'Nenhum professor ainda. Busque pelo nome ou e-mail.'}</p>`}</section>`;
   main.innerHTML = `<div class="head"><div><h1>Administração</h1><p>Alunos, uso e conteúdo da plataforma.</p></div><button type="button" class="btn sm" data-act="admrecarrega">Atualizar</button></div>
   ${revisao}
-  ${R && R.erro ? `<div class="empty">${esc(R.erro)}</div>` : R ? `<div class="kpis sec"><a class="kpi link" href="#alunos" title="Ver e manter os alunos"><b>${R.alunos.alunos ?? '—'}</b><span>alunos cadastrados ›</span></a>${k(R.alunos.ativos7d, 'ativos em 7 dias')}${k(R.alunos.novos7d, 'novos em 7 dias')}${k(R.alunos.assinantes, 'assinantes')}${k(R.respostas.hoje, 'respostas hoje')}${k(R.respostas.respostas, 'respostas no total')}</div>
+  ${R && R.erro ? `<div class="empty">${esc(R.erro)}</div>` : R ? `<div class="kpis sec"><a class="kpi link" href="#alunos" title="Ver e manter os usuários"><b>${R.alunos.alunos ?? '—'}</b><span>usuários cadastrados ›</span></a>${k(R.alunos.ativos7d, 'ativos em 7 dias')}${k(R.alunos.novos7d, 'novos em 7 dias')}${k(R.alunos.assinantes, 'assinantes')}${k(R.respostas.hoje, 'respostas hoje')}${k(R.respostas.respostas, 'respostas no total')}</div>
   <div class="kpis" style="margin-top:12px">${k(R.conteudo.questoes, 'questões')}${k(R.conteudo.decks, 'baralhos')}${k(R.conteudo.cards, 'flashcards')}${k(R.conteudo.resumos, 'resumos')}${k(R.conteudo.pilulas, 'pílulas')}</div>
   <section class="sec card"><h2>Questões mais difíceis</h2><p class="small" style="margin:4px 0 10px">Primeira tentativa, com 5 ou mais respostas. Acerto muito baixo pode indicar gabarito errado.</p>${R.dificeis.length ? `<table class="stack"><thead><tr><th>Questão</th><th>Assunto</th><th>Respostas</th><th>Acerto</th></tr></thead><tbody>${R.dificeis.map(d => `<tr><td>${esc(d.id)}</td><td>${esc(d.assunto)}</td><td class="num">${d.n}</td><td class="num">${d.acerto}%</td></tr>`).join('')}</tbody></table>` : '<p class="mut">Ainda sem respostas suficientes.</p>'}</section>` : '<p class="mut">Carregando…</p>'}
   <div class="grid g2 sec">
@@ -935,14 +936,13 @@ const ACT = {
 
 /* ---------- alunos (administração: lista e manutenção) ---------- */
 ICON.trash = '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>';
-ui.alu = { dados: null, carregando: false, busca: '', sit: 'ativos', por: 20, pagina: 1, sel: '', edit: null, conf: '' };
 const ACESSO_A = { livre: ['Livre', 'new'], equipe: ['Equipe', 'new'], assinatura: ['Assinante', 'ok'], teste: ['Teste grátis', 'warn'], amostra: ['Gratuita', 'err'] };
 const PERFIL_A = { aluno: 'Aluno', professor: 'Professor', admin: 'Administrador' };
 const dataHoraBr = s => s ? `${dataBr(s)} ${s.slice(11, 16)}` : '';
 const cpfFmt = d => String(d || '').replace(/\D/g, '').slice(0, 11).replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
 function carregaAlu() {
   const U = ui.alu; U.carregando = true;
-  api(`/admin/alunos?busca=${encodeURIComponent(U.busca)}&situacao=${U.sit}&por=${U.por}&pagina=${U.pagina}`)
+  api(`/admin/alunos?busca=${encodeURIComponent(U.busca)}&situacao=${U.sit}&perfil=${U.perfil}&por=${U.por}&pagina=${U.pagina}`)
     .then(r => { U.dados = r; }).catch(e => { U.dados = U.dados || { total: 0, alunos: [] }; toast(e.message); })
     .finally(() => { U.carregando = false; if (cur === 'alunos') render(); });
 }
@@ -967,21 +967,22 @@ V.alunos = () => {
         : `<span class="acao vazio" title="Excluir: não disponível nesta situação">${ic('trash')}</span>`}</td></tr>`;
   }).join('');
   const pags = D ? Math.max(1, Math.ceil(D.total / U.por)) : 1;
-  main.innerHTML = `<div class="head"><div><h1>Alunos</h1><p>Cadastro de alunos, professores e administradores.</p></div><a class="btn sm" href="#admin">${ic('back')}Administração</a></div>
+  main.innerHTML = `<div class="head"><div><h1>Usuários</h1><p>Cadastro de alunos, professores e administradores.</p></div><a class="btn sm" href="#admin">${ic('back')}Administração</a></div>
   <form class="row alubar" data-form="alubusca"><input type="search" name="b" value="${esc(U.busca)}" placeholder="Nome, e-mail ou CPF"><button class="btn">Buscar</button>
     <select data-chg="alusit" aria-label="Situação">${op('ativos', 'Ativos', U.sit)}${op('inativos', 'Inativos', U.sit)}${op('todos', 'Todos', U.sit)}</select>
+    <select data-chg="aluperfil" aria-label="Perfil">${op('', 'Todos', U.perfil)}${op('admin', 'Administrador', U.perfil)}${op('aluno', 'Alunos', U.perfil)}${op('professor', 'Professores', U.perfil)}</select>
     <select data-chg="alupor" aria-label="Por página">${[20, 50, 100].map(n => op(n, n + ' por página', U.por)).join('')}</select>
     <span class="sp"></span><button type="button" class="btn pri" data-act="alunovo">Novo</button></form>
   ${conf ? `<div class="confirm" style="margin-top:12px"><span>Excluir <b>${esc(conf.nome)}</b>? Quem já tem respostas, assinatura ou questões não é apagado, só desativado.</span><button type="button" class="btn sm" style="color:var(--err)" data-act="aluexcok">Excluir</button><button type="button" class="btn sm" data-act="aluexcno">Cancelar</button></div>` : ''}
-  ${!D ? '<p class="mut" style="margin-top:14px">Carregando…</p>' : !D.alunos.length ? '<div class="empty" style="margin-top:14px">Nenhum aluno encontrado.</div>'
+  ${!D ? '<p class="mut" style="margin-top:14px">Carregando…</p>' : !D.alunos.length ? '<div class="empty" style="margin-top:14px">Nenhum usuário encontrado.</div>'
     : `<div class="grade-wrap"><table class="grade" style="${U.carregando ? 'opacity:.6' : ''}"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Acesso</th><th class="c">Cadastro</th><th class="c">Último acesso</th><th class="c">Ativo</th><th class="c">Ações</th></tr></thead><tbody>${linhas}</tbody></table></div>
-    <div class="row" style="margin-top:10px"><span class="small">${D.total} ${D.total === 1 ? 'aluno' : 'alunos'} · página ${U.pagina} de ${pags}</span><span class="sp"></span>
+    <div class="row" style="margin-top:10px"><span class="small">${D.total} ${D.total === 1 ? 'usuário' : 'usuários'} · página ${U.pagina} de ${pags}</span><span class="sp"></span>
       <button type="button" class="btn sm" data-act="alupag" data-d="-1" ${U.pagina <= 1 ? 'disabled' : ''}>${ic('back')}Anterior</button><button type="button" class="btn sm" data-act="alupag" data-d="1" ${U.pagina >= pags ? 'disabled' : ''}>Próxima${ic('next')}</button></div>`}`;
 };
 function formAluno() {
   const a = ui.alu.edit === 'novo' ? null : ui.alu.edit, adm = a && a.perfil === 'admin', eu = a && a.id === String(aluno.id);
   const tg = (n, t, on, dis) => `<label class="tgl"><input type="checkbox" role="switch" name="${n}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}>${t}</label>${dis && on ? `<input type="hidden" name="${n}" value="on">` : ''}`;
-  main.innerHTML = `<div class="head"><div><h1>${a ? 'Editar aluno' : 'Novo aluno'}</h1>${a ? `<p>${esc(a.nome)}</p>` : ''}</div><button type="button" class="btn sm" data-act="aluvolta">${ic('back')}Voltar</button></div>
+  main.innerHTML = `<div class="head"><div><h1>${a ? 'Editar usuário' : 'Novo usuário'}</h1>${a ? `<p>${esc(a.nome)}</p>` : ''}</div><button type="button" class="btn sm" data-act="aluvolta">${ic('back')}Voltar</button></div>
   <form class="card grid g2 aluform" data-form="alu" autocomplete="off">
     <label class="f">Nome<input type="text" name="nome" required maxlength="120" value="${esc(a ? a.nome : '')}"></label>
     <label class="f">E-mail<input type="email" name="email" required maxlength="180" value="${esc(a ? a.email : '')}"></label>
@@ -1003,7 +1004,7 @@ Object.assign(ACT, {
   aluexcno: () => { ui.alu.conf = ''; render(); },
   aluexcok: () => {
     const U = ui.alu, id = U.conf; U.conf = '';
-    api('/admin/alunos/' + id, { method: 'DELETE' }).then(r => { toast(r.desativado ? 'O aluno tem movimentação: foi desativado em vez de excluído.' : 'Aluno excluído.'); recarregaAlu(); }).catch(e => { toast(e.message); render(); });
+    api('/admin/alunos/' + id, { method: 'DELETE' }).then(r => { toast(r.desativado ? 'O usuário tem movimentação: foi desativado em vez de excluído.' : 'Usuário excluído.'); recarregaAlu(); }).catch(e => { toast(e.message); render(); });
   },
   alupag: b => { ui.alu.pagina += Number(b.dataset.d); carregaAlu(); render(); }
 });
@@ -1013,6 +1014,7 @@ document.addEventListener('input', e => { if (e.target.id === 'alucpf') e.target
 document.addEventListener('change', e => {
   const c = e.target.dataset.chg, U = ui.alu;
   if (c === 'alusit') { U.sit = e.target.value; U.pagina = 1; carregaAlu(); }
+  else if (c === 'aluperfil') { U.perfil = e.target.value; U.pagina = 1; carregaAlu(); }
   else if (c === 'alupor') { U.por = Number(e.target.value); U.pagina = 1; carregaAlu(); }
 });
 document.addEventListener('submit', e => {
@@ -1024,7 +1026,7 @@ document.addEventListener('submit', e => {
   const body = { nome: fd.get('nome'), email: fd.get('email'), cpf: fd.get('cpf'), perfil: fd.get('perfil') || 'aluno', senha: fd.get('senha'), ativo: fd.has('ativo'), email_confirmado: fd.has('email_confirmado') };
   btn.disabled = true;
   api(a ? '/admin/alunos/' + a.id : '/admin/alunos', { method: a ? 'PUT' : 'POST', body })
-    .then(r => { toast('Aluno salvo.'); U.edit = null; U.sel = r.aluno.id; recarregaAlu(); render(); })
+    .then(r => { toast('Usuário salvo.'); U.edit = null; U.sel = r.aluno.id; recarregaAlu(); render(); })
     .catch(e => { toast(e.message); btn.disabled = false; });
 });
 

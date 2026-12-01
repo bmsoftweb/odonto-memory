@@ -30,7 +30,7 @@ function lerToken(token: string): number | null {
 }
 
 /** E-mails que entram como administrador (ADMIN_EMAILS no .env, separados por vírgula) */
-const ADMINS = String(process.env.ADMIN_EMAILS || '')
+export const ADMINS = String(process.env.ADMIN_EMAILS || '')
   .split(/[;,\s]+/)
   .map((e) => e.trim().toLowerCase())
   .filter(Boolean);
