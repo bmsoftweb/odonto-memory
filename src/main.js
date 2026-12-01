@@ -1,0 +1,1052 @@
+{
+'use strict';
+let C = { disciplinas: [], questoes: [], decks: [], resumos: [], pilulas: [] };
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+const L = 'ABCDE';
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const hoje = () => iso(new Date());
+const somaDias = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return iso(d); };
+const difDias = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pct = (a, b) => b ? Math.round(a * 100 / b) : 0;
+const DSEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const dCurta = s => { const d = new Date(s + 'T12:00:00'); return d.getDate() + ' ' + MES[d.getMonth()]; };
+const dSem = s => DSEM[new Date(s + 'T12:00:00').getDay()];
+const mmss = ms => { const t = Math.max(0, Math.round(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+
+const ICON = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  q: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11"/><circle cx="5.2" cy="18" r="1.3"/>',
+  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>',
+  cards: '<rect x="3" y="7" width="13" height="14" rx="2"/><path d="M8 3h10a3 3 0 0 1 3 3v11"/>',
+  book: '<path d="M4 19V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/>',
+  spark: '<path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>',
+  chart: '<path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  bot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 14h.01M15 14h.01"/>',
+  up: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+  mark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+  back: '<path d="M15 18l-6-6 6-6"/>',
+  next: '<path d="M9 18l6-6-6-6"/>',
+  card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+  pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'
+};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+
+const NAV = [
+  ['inicio', 'Início', 'home'], ['questoes', 'Questões', 'q'], ['simulados', 'Simulados', 'timer'],
+  ['flashcards', 'Flashcards', 'cards'], ['resumos', 'Resumos', 'book'], ['pilulas', 'Pílulas', 'spark'],
+  ['desempenho', 'Desempenho', 'chart'], ['cronograma', 'Cronograma', 'cal'], ['assistente', 'Cúspide IA', 'bot'],
+  ['autoria', 'Minhas questões', 'pen'], ['assinatura', 'Assinatura', 'card'], ['conta', 'Minha conta', 'user'], ['admin', 'Administração', 'up']
+];
+const navItens = () => NAV.filter(n => (n[0] !== 'admin' || (aluno && aluno.admin)) && (n[0] !== 'autoria' || (aluno && aluno.professor)) && (n[0] !== 'assinatura' || ['teste', 'amostra', 'assinatura'].includes(acesso.motivo)));
+const TABS = ['inicio', 'questoes', 'flashcards', 'resumos'];
+
+/* ---------- API e sessão ---------- */
+const TOKEN_KEY = 'esmalte:token';
+let token = null, aluno = null, iaOn = false, acesso = { liberado: true, motivo: 'livre' };
+try { token = localStorage.getItem(TOKEN_KEY); } catch (e) { token = null; }
+class ErroApi extends Error { constructor(msg, status, dados) { super(msg); this.status = status; this.dados = dados; } }
+async function api(caminho, { method = 'GET', body } = {}) {
+  let r;
+  try {
+    r = await fetch('/api' + caminho, { method, cache: 'no-store', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch (e) { throw new ErroApi('Sem conexão com o servidor.', 0); }
+  let dados = null; try { dados = await r.json(); } catch (e) { dados = null; }
+  if (r.status === 401 && token) { sair('Sua sessão expirou. Entre novamente.'); }
+  if (!r.ok) throw new ErroApi((dados && dados.error) || 'Erro ' + r.status, r.status, dados);
+  return dados;
+}
+function sair(msg) {
+  try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignora */ }
+  token = null; aluno = null;
+  location.hash = '';
+  telaAuth('entrar', msg || '');
+}
+
+/* ---------- estado e persistência ---------- */
+const VAZIO = () => ({ v: 1, upd: 0, resp: {}, cad: { 'Revisar depois': [] }, srs: {}, meus: [], sims: [], plano: null, ativ: {}, lidos: [], vistos: [], meta: 20, imp: { questoes: [], decks: [], resumos: [] } });
+let st = VAZIO();
+const chaveLocal = () => 'esmalte:estado:' + (aluno ? aluno.id : '0');
+let gravando = false, denovo = false, tSave = null, modo = 'carregando';
+const SYNC = { conta: 'Progresso salvo na sua conta', salvando: 'Salvando…', carregando: 'Sincronizando…', offline: 'Sem conexão; salvando neste aparelho' };
+function setSync(m) { modo = m; const a = $('#sync'), b = $('#sync2'); if (a) a.textContent = SYNC[m] || ''; if (b) b.textContent = m === 'conta' ? 'Salvo' : m === 'offline' ? 'Offline' : 'Salvando…'; }
+function saveLocal() { try { localStorage.setItem(chaveLocal(), JSON.stringify(st)); } catch (e) { /* ignora */ } }
+function save() { st.upd = Date.now(); saveLocal(); setSync('salvando'); clearTimeout(tSave); tSave = setTimeout(push, 1200); }
+async function push() {
+  if (!aluno) return;
+  if (gravando) { denovo = true; return; }
+  gravando = true;
+  try {
+    await api('/estado', { method: 'PUT', body: { estado: st } });
+    setSync('conta');
+  } catch (e) {
+    if (e.status === 409 && e.dados && e.dados.estado) { st = Object.assign(VAZIO(), e.dados.estado); saveLocal(); render(); setSync('conta'); }
+    else { setSync('offline'); clearTimeout(tSave); tSave = setTimeout(push, 15000); }
+  }
+  gravando = false;
+  if (denovo) { denovo = false; push(); }
+}
+async function carregarEstado() {
+  try { const raw = localStorage.getItem(chaveLocal()); if (raw) st = Object.assign(VAZIO(), JSON.parse(raw)); else st = VAZIO(); } catch (e) { st = VAZIO(); }
+  try {
+    const r = await api('/estado');
+    if (r.estado && (r.versao || 0) > (st.upd || 0)) { st = Object.assign(VAZIO(), r.estado); saveLocal(); }
+    else if ((st.upd || 0) > (r.versao || 0)) push();
+    setSync('conta');
+  } catch (e) { setSync('offline'); }
+}
+window.addEventListener('online', () => push());
+
+/** Percentual real por alternativa (primeira tentativa de cada aluno), em cache por questão */
+const stats = {};
+function enviaResposta(q, sel, origem) {
+  if (!C.questoes.some(x => x.id === q.id)) return; // questões pessoais (geradas pela IA) não entram na estatística
+  api('/respostas', { method: 'POST', body: { questao_id: q.id, alternativa: sel, origem } })
+    .then(r => { stats[q.id] = r; if (cur === 'questoes' && ui.q.ses && ui.q.ses.ids[ui.q.ses.i] === q.id) render(); })
+    .catch(() => { /* a estatística é opcional */ });
+}
+
+/* ---------- conteúdo ---------- */
+let DISC = [];
+const disc = id => DISC.find(d => d.id === id) || { id, nome: id || 'Outros', cor: '#5b6f70' };
+const QS = () => C.questoes.concat(st.imp.questoes || []);
+const qById = id => QS().find(q => q.id === id);
+const DECKS = () => C.decks.concat(st.imp.decks || [], st.meus || []);
+const RES = () => C.resumos.concat(st.imp.resumos || []);
+const cardsOf = d => (d.cards || []).map((c, i) => ({ id: d.id + '#' + (c[2] || i), f: c[0], v: c[1], deck: d.id }));
+const allCards = () => DECKS().flatMap(cardsOf);
+const isDue = c => { const s = st.srs[c.id]; return s && s.due <= hoje(); };
+const dueCards = () => allCards().filter(isDue);
+function deckStats(d) { const cs = cardsOf(d); let due = 0, novos = 0, mad = 0; for (const c of cs) { const s = st.srs[c.id]; if (!s) novos++; else { if (s.due <= hoje()) due++; if (s.int >= 21) mad++; } } return { total: cs.length, due, novos, mad }; }
+
+function marca(k, n = 1) { const d = hoje(); const a = st.ativ[d] || (st.ativ[d] = { q: 0, qo: 0, c: 0, co: 0 }); a[k] = (a[k] || 0) + n; }
+function registra(q, sel, origem = 'banco') { enviaResposta(q, sel, origem); const ok = sel === q.correta; const r = st.resp[q.id] || { n: 0, a: 0 }; r.n++; if (ok) r.a++; r.s = sel; r.ok = ok; r.t = hoje(); st.resp[q.id] = r; marca('q'); if (ok) marca('qo'); }
+function sequencia() { const tem = x => { const a = st.ativ[x]; return a && (a.q || a.c); }; let d = hoje(), n = 0; if (!tem(d)) d = somaDias(d, -1); while (tem(d)) { n++; d = somaDias(d, -1); } return n; }
+function geral() { const rs = Object.values(st.resp); const n = rs.length, ok = rs.filter(r => r.ok).length; return { n, ok, acc: pct(ok, n) }; }
+function porDisc() {
+  const m = {};
+  for (const q of QS()) { const r = st.resp[q.id]; if (!r) continue; const x = m[q.disc] || (m[q.disc] = { n: 0, ok: 0 }); x.n++; if (r.ok) x.ok++; }
+  return Object.entries(m).map(([id, v]) => ({ id, ...v, acc: pct(v.ok, v.n) })).sort((a, b) => b.n - a.n);
+}
+const fracos = () => porDisc().filter(x => x.n >= 2).sort((a, b) => a.acc - b.acc || b.n - a.n).filter(x => x.acc < 80);
+function retencao() { let c = 0, co = 0; for (let i = 0; i < 30; i++) { const a = st.ativ[somaDias(hoje(), -i)]; if (a) { c += a.c || 0; co += a.co || 0; } } return { c, ok: co, p: pct(co, c) }; }
+
+function sm2(s, g) {
+  s = s ? { ...s } : { ef: 2.5, rep: 0, int: 0 };
+  if (g < 3) { s.rep = 0; s.int = 0; }
+  else {
+    if (s.rep === 0) s.int = { 3: 1, 4: 2, 5: 4 }[g];
+    else if (s.rep === 1) s.int = { 3: 3, 4: 6, 5: 8 }[g];
+    else s.int = Math.max(s.int + 1, Math.round(s.int * s.ef * (g === 3 ? 0.8 : g === 5 ? 1.3 : 1)));
+    s.rep++;
+  }
+  s.ef = Math.max(1.3, s.ef + (0.1 - (5 - g) * (0.08 + (5 - g) * 0.02)));
+  s.due = somaDias(hoje(), s.int);
+  return s;
+}
+const rotInt = n => n <= 0 ? 'agora' : n === 1 ? '1 dia' : n < 30 ? n + ' dias' : n < 60 ? '1 mês' : Math.round(n / 30) + ' meses';
+
+let toastT = null;
+function toast(t) { let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:30;background:var(--pri2);color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;max-width:90vw;box-shadow:0 10px 30px #0004'; document.body.appendChild(el); } el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3200); }
+
+/* ---------- estado de tela ---------- */
+const main = $('#main');
+let cur = 'inicio';
+const novoUi = () => ({
+  q: { f: { disc: '', nivel: '', dif: '', status: '', busca: '' }, ses: null, menu: false },
+  sim: { cfg: { discs: [], n: 10, tempo: true }, run: null, res: null, conf: false },
+  fc: { ses: null, disc: '', busca: '', edit: null, conf: false },
+  res: { open: null, disc: '' },
+  cr: { edit: false, sem: 0, conf: false, cfg: null },
+  ia: { msgs: [], busy: false, ctx: null, discCtx: '' },
+  imp: { msg: '', conf: '', resumo: null, carregando: false, importando: false, msgPerfil: '', msgSenha: '' },
+  aut: { lista: null, carregando: false, filtro: '', edit: null, conf: false, salvando: false },
+  rev: { lista: null, carregando: false, abre: '', recusa: '', usu: null, busca: '' },
+  ass: { dados: null, carregando: false, conf: false, enviando: '' }
+});
+let ui = novoUi();
+const V = {};
+
+function navRender() {
+  const due = dueCards().length;
+  $('#quem2').innerHTML = aluno ? `${ic('user')}<span>${esc(aluno.nome)}</span>` : '';
+  $('#nav').innerHTML = navItens().map(([id, nome, i]) => `<a href="#${id}" ${cur === id ? 'aria-current="page"' : ''}>${ic(i)}<span>${nome}</span>${id === 'flashcards' && due ? `<span class="badge">${due}</span>` : ''}</a>`).join('')
+    + `<div class="rodape">${aluno ? `<a class="quem" href="#conta" title="Minha conta">${ic('user')}<span><b>${esc(aluno.nome)}</b><small>${esc(aluno.email)}</small></span></a>` : ''}`
+    + `<button type="button" class="sair" data-act="sair" title="Sair" aria-label="Sair">${ic('out')}</button></div>`;
+  const tabs = TABS.map(id => { const n = NAV.find(x => x[0] === id); return `<a href="#${id}" ${cur === id ? 'aria-current="page"' : ''}>${ic(n[2])}<span>${n[1]}</span>${id === 'flashcards' && due ? `<span class="badge">${due}</span>` : ''}</a>`; }).join('');
+  const outro = !TABS.includes(cur);
+  $('#tabs').innerHTML = tabs + `<button type="button" data-act="mais" ${outro ? 'aria-current="page"' : ''}>${ic('more')}<span>Mais</span></button>`;
+}
+function render() { (V[cur] || V.inicio)(); navRender(); setSync(modo); }
+
+/* ---------- início ---------- */
+V.inicio = () => {
+  const a = st.ativ[hoje()] || {}, qh = a.q || 0, meta = st.meta || 20, p = Math.min(1, qh / meta);
+  const g = geral(), due = dueCards().length, seq = sequencia();
+  const R = 52, CC = 2 * Math.PI * R, hh = new Date().getHours();
+  const saud = hh < 12 ? 'Bom dia' : hh < 18 ? 'Boa tarde' : 'Boa noite';
+  const novas = QS().filter(q => !st.resp[q.id]).length;
+  const dia = st.plano ? st.plano.dias.find(d => d.d === hoje()) : null;
+  const fr = fracos().slice(0, 3);
+  const pis = C.pilulas.map((x, i) => ({ ...x, i }));
+  main.innerHTML = avisoAcesso() + `
+  <section class="today">
+    <div class="ring" role="img" aria-label="${qh} de ${meta} questões hoje">
+      <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" fill="none" stroke="#ffffff22" stroke-width="12"/><circle cx="60" cy="60" r="${R}" fill="none" stroke="var(--acc)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${CC}" stroke-dashoffset="${CC * (1 - p)}"/></svg>
+      <div class="v"><b>${qh}</b><span>de ${meta} hoje</span></div>
+    </div>
+    <div class="grid" style="gap:16px">
+      <div><h1>${saud}, ${esc(String(aluno.nome).trim().split(/\s+/)[0])}.</h1><p style="color:var(--sobre3);margin-top:6px">${p >= 1 ? 'Meta de questões do dia batida.' : `Faltam ${meta - qh} questões para a meta de hoje.`}</p></div>
+      <div class="kpis">
+        <div class="kpi"><b>${g.acc}%</b><span>acerto em ${g.n} questões</span></div>
+        <div class="kpi"><b>${due}</b><span>cards para revisar</span></div>
+        <div class="kpi"><b>${seq}</b><span>${seq === 1 ? 'dia seguido' : 'dias seguidos'}</span></div>
+      </div>
+      <label class="f" style="color:var(--sobre3);max-width:220px">Meta diária de questões
+        <select data-chg="meta">${[10, 20, 30, 50, 80].map(n => `<option ${n === meta ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    </div>
+  </section>
+  <section class="sec grid g2">
+    <button type="button" class="card go" data-act="novas"><span class="ico">${ic('q')}</span><span><b>Resolver questões novas</b><span class="small">${novas} ainda não respondidas</span></span></button>
+    <button type="button" class="card go" data-act="revisar"><span class="ico">${ic('cards')}</span><span><b>Revisar flashcards</b><span class="small">${due ? due + ' para hoje' : 'Nada pendente; estude um baralho novo'}</span></span></button>
+    <a class="card go" href="#simulados"><span class="ico">${ic('timer')}</span><span><b>Fazer um simulado</b><span class="small">Monte por disciplina, com cronômetro</span></span></a>
+    <a class="card go" href="#resumos"><span class="ico">${ic('book')}</span><span><b>Ler um resumo</b><span class="small">${RES().length - st.lidos.length} ainda não lidos</span></span></a>
+  </section>
+  <section class="sec"><div class="row" style="margin-bottom:12px"><h2>Pílulas de revisão</h2><span class="sp"></span><a href="#pilulas" class="btn ghost sm">Ver todas</a></div>
+    <div class="mini-stories">${pis.map(x => `<a href="#pilulas" data-act="pil" data-i="${x.i}" class="${st.vistos.includes(x.i) ? 'seen' : ''}" style="background:linear-gradient(160deg,${disc(x.disc).cor},var(--pri2))"><small>${esc(disc(x.disc).nome)}</small>${esc(x.titulo)}</a>`).join('')}</div></section>
+  <section class="sec grid g2">
+    <div class="card"><div class="row" style="margin-bottom:12px"><h2>Hoje no cronograma</h2><span class="sp"></span><a class="btn ghost sm" href="#cronograma">Abrir</a></div>
+      ${dia ? tarefasHTML(dia) : st.plano ? '<p class="mut">Hoje é dia de descanso no seu plano.</p>' : '<p class="mut" style="margin-bottom:12px">Gere um plano de estudos até a data da sua prova.</p><a class="btn pri" href="#cronograma">Montar cronograma</a>'}
+    </div>
+    <div class="card"><h2 style="margin-bottom:12px">Pontos a reforçar</h2>
+      ${fr.length ? fr.map(x => `<div class="brow"><span class="tag"><i class="dot" style="background:${disc(x.id).cor}"></i>${esc(disc(x.id).nome)}</span><div class="bar"><i style="width:${x.acc}%;background:${x.acc < 50 ? 'var(--err)' : 'var(--acc)'}"></i></div><span class="n">${x.acc}%</span></div>`).join('') + `<button type="button" class="btn sm" style="margin-top:10px" data-act="treinar" data-d="${fr[0].id}">Treinar ${esc(disc(fr[0].id).nome)}</button>` : '<p class="mut">Responda algumas questões e os temas com menor acerto aparecem aqui.</p>'}
+    </div>
+  </section>
+  <p class="note">Conteúdo de amostra: ${C.questoes.length} questões autorais, ${C.decks.reduce((s, d) => s + d.cards.length, 0)} flashcards e ${C.resumos.length} resumos. Amplie o banco em Importar conteúdo.</p>`;
+};
+
+/* ---------- questões ---------- */
+function filtra(f) {
+  const b = (f.busca || '').toLowerCase().trim();
+  return QS().filter(q => {
+    if (f.disc && q.disc !== f.disc) return false;
+    if (f.nivel && q.nivel !== f.nivel) return false;
+    if (f.dif && String(q.dif) !== f.dif) return false;
+    const r = st.resp[q.id];
+    if (f.status === 'novas' && r) return false;
+    if (f.status === 'erradas' && !(r && !r.ok)) return false;
+    if (f.status === 'acertadas' && !(r && r.ok)) return false;
+    if (f.status && f.status.startsWith('cad:') && !(st.cad[f.status.slice(4)] || []).includes(q.id)) return false;
+    if (b && !(q.enunciado + ' ' + q.assunto + ' ' + disc(q.disc).nome).toLowerCase().includes(b)) return false;
+    return true;
+  });
+}
+const stTag = q => { const r = st.resp[q.id]; return !r ? '<span class="st new">Nova</span>' : r.ok ? '<span class="st ok">Acertou</span>' : '<span class="st err">Errou</span>'; };
+const DIFS = { 1: 'Fácil', 2: 'Média', 3: 'Difícil' };
+function listaQ() {
+  const l = filtra(ui.q.f);
+  $('#qcount').textContent = l.length + (l.length === 1 ? ' questão' : ' questões');
+  $('#qgo').disabled = $('#qrand').disabled = !l.length;
+  $('#qres').innerHTML = l.length ? l.map(q => `<button type="button" class="qrow" data-act="abrirq" data-id="${esc(q.id)}"><i class="dot" style="background:${disc(q.disc).cor}"></i><span><span class="t">${esc(q.enunciado)}</span><span class="small">${esc(disc(q.disc).nome)} · ${esc(q.assunto)} · ${esc(q.nivel)}</span></span>${stTag(q)}</button>`).join('') : '<div class="empty">Nenhuma questão com esses filtros.</div>';
+}
+V.questoes = () => {
+  if (ui.q.ses) return ui.q.ses.fim ? fimSessao() : solver();
+  const f = ui.q.f, niveis = [...new Set(QS().map(q => q.nivel))];
+  const cads = Object.keys(st.cad);
+  main.innerHTML = `
+  <div class="head"><div><h1>Banco de questões</h1><p>Questões comentadas alternativa por alternativa. Filtre, resolva e salve em cadernos.</p></div></div>
+  <div class="filters">
+    <label class="f">Disciplina<select data-f="disc"><option value="">Todas</option>${DISC.map(d => `<option value="${d.id}" ${f.disc === d.id ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label>
+    <label class="f">Nível<select data-f="nivel"><option value="">Todos</option>${niveis.map(n => `<option ${f.nivel === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+    <label class="f">Dificuldade<select data-f="dif"><option value="">Todas</option>${[1, 2, 3].map(n => `<option value="${n}" ${f.dif === String(n) ? 'selected' : ''}>${DIFS[n]}</option>`).join('')}</select></label>
+    <label class="f">Status<select data-f="status"><option value="">Todas</option><option value="novas" ${f.status === 'novas' ? 'selected' : ''}>Não respondidas</option><option value="erradas" ${f.status === 'erradas' ? 'selected' : ''}>Errei</option><option value="acertadas" ${f.status === 'acertadas' ? 'selected' : ''}>Acertei</option>${cads.map(c => `<option value="cad:${esc(c)}" ${f.status === 'cad:' + c ? 'selected' : ''}>Caderno: ${esc(c)}</option>`).join('')}</select></label>
+    <label class="f">Buscar<input type="search" data-f="busca" value="${esc(f.busca)}" placeholder="Palavra no enunciado"></label>
+  </div>
+  <div class="row" style="margin-bottom:14px"><b id="qcount"></b><span class="sp"></span><button type="button" class="btn" id="qrand" data-act="qrand">Ordem aleatória</button><button type="button" class="btn pri" id="qgo" data-act="qgo">Resolver em sequência</button></div>
+  <div class="qlist" id="qres"></div>
+  <section class="sec"><h2>Cadernos</h2><p class="mut" style="margin:6px 0 12px">Listas suas de questões para revisar depois. Adicione pelo marcador dentro da questão.</p>
+    <div class="row">${cads.map(c => `<button type="button" class="chip" data-act="vercad" data-n="${esc(c)}">${ic('mark')}${esc(c)} <b>${(st.cad[c] || []).length}</b></button>`).join('')}</div>
+    <form class="row" style="margin-top:12px;max-width:460px" data-form="novocad"><input type="text" name="n" placeholder="Nome do novo caderno" maxlength="40" required style="flex:1"><button class="btn">Criar</button></form>
+  </section>`;
+  listaQ();
+};
+function iniciaQ(ids, i = 0) { ui.q.ses = { ids, i, ans: {} }; ui.q.menu = false; if (cur !== 'questoes') location.hash = 'questoes'; else { render(); main.focus(); scrollTo(0, 0); } }
+function solver() {
+  const s = ui.q.ses, q = qById(s.ids[s.i]);
+  if (!q) { ui.q.ses = null; return V.questoes(); }
+  const d = disc(q.disc), ans = s.ans[q.id], done = ans !== undefined, est = done ? stats[q.id] : null, dist = est && est.total ? est.por.map(n => pct(n, est.total)) : null;
+  const naCad = Object.keys(st.cad).filter(c => st.cad[c].includes(q.id));
+  main.innerHTML = `<div class="solver">
+  <div class="qhead">
+    <button type="button" class="btn ghost sm" data-act="sairq">${ic('back')}Banco</button>
+    <span class="qnum">Questão ${String(s.i + 1).padStart(2, '0')}/${String(s.ids.length).padStart(2, '0')}</span>
+    <span class="sp"></span>
+    <div class="pop"><button type="button" class="btn sm" data-act="qmenu" aria-expanded="${ui.q.menu}">${ic('mark')}${naCad.length ? 'Salva' : 'Salvar'}</button>
+      ${ui.q.menu ? `<div class="menu">${Object.keys(st.cad).map(c => `<label><input type="checkbox" data-chg="cad" data-n="${esc(c)}" ${naCad.includes(c) ? 'checked' : ''}>${esc(c)}</label>`).join('')}</div>` : ''}</div>
+  </div>
+  <div class="row"><span class="tag"><i class="dot" style="background:${d.cor}"></i>${esc(d.nome)}</span><span class="tag">· ${esc(q.assunto)}</span><span class="tag">· ${esc(q.nivel)}</span><span class="tag">· ${DIFS[q.dif] || ''}</span>${done ? (ans === q.correta ? '<span class="st ok">Correto</span>' : '<span class="st err">Errado</span>') : ''}</div>
+  <p class="enun">${fmt(q.enunciado)}</p>
+  ${q.autor ? `<p class="small autor">${ic('pen')}Questão elaborada por ${esc(q.autor)}</p>` : ''}
+  <div class="alts">${q.alts.map((t, i) => {
+    const cls = done ? (i === q.correta ? 'ok' : i === ans ? 'err' : '') : '';
+    return `<button type="button" class="alt ${cls}" data-act="resp" data-i="${i}" ${done ? 'disabled' : ''}><span class="l">${L[i]}</span><span>${fmt(t)}${done ? `${dist ? `<span class="pc"><span class="bar"><i style="width:${dist[i]}%"></i></span>${dist[i]}%</span>` : ''}${q.coment && q.coment[i] ? `<span class="cm" style="display:block">${fmt(q.coment[i])}</span>` : ''}` : ''}</span></button>`;
+  }).join('')}</div>
+  ${done ? `<p class="verdict ${ans === q.correta ? 'ok' : 'err'}">${ans === q.correta ? 'Você acertou.' : `Você marcou ${L[ans]}. A correta é a ${L[q.correta]}.`}</p>
+    ${q.explicacao ? `<div class="expl"><b>Comentário</b><p style="margin-top:4px">${fmt(q.explicacao)}</p></div>` : ''}
+    <p class="small" style="margin-top:8px">${est ? `Percentuais da primeira tentativa de ${est.total} ${est.total === 1 ? 'aluno' : 'alunos'}.` : C.questoes.some(x => x.id === q.id) ? 'Carregando a estatística dos alunos…' : ''}</p>
+    ${iaOn ? `<div class="ia"><button type="button" class="btn sm" data-act="iaq" data-m="passo">${ic('bot')}Explicar passo a passo</button><button type="button" class="btn sm" data-act="iaq" data-m="alts">Por que as outras estão erradas?</button><button type="button" class="btn sm" data-act="iaq" data-m="similar">Criar questão parecida</button></div>` : ''}` : '<p class="kbd" style="margin-top:14px">Atalhos: <kbd>A</kbd>–<kbd>E</kbd> responde, <kbd>→</kbd> próxima, <kbd>←</kbd> anterior.</p>'}
+  <div class="qfoot"><button type="button" class="btn" data-act="ant" ${s.i === 0 ? 'disabled' : ''}>${ic('back')}Anterior</button><span class="sp"></span>
+    ${s.i < s.ids.length - 1 ? `<button type="button" class="btn pri" data-act="prox">${done ? 'Próxima' : 'Pular'}${ic('next')}</button>` : `<button type="button" class="btn pri" data-act="fimq">Concluir</button>`}</div>
+  </div>`;
+}
+function fimSessao() {
+  const s = ui.q.ses, feitas = s.ids.filter(id => s.ans[id] !== undefined), certas = feitas.filter(id => s.ans[id] === qById(id).correta);
+  const erradas = feitas.filter(id => !certas.includes(id));
+  main.innerHTML = `<div class="head"><div><h1>Sessão concluída</h1><p>${feitas.length} de ${s.ids.length} questões respondidas.</p></div></div>
+  <div class="kpis"><div class="kpi"><b>${pct(certas.length, feitas.length)}%</b><span>de acerto</span></div><div class="kpi"><b>${certas.length}</b><span>acertos</span></div><div class="kpi"><b>${erradas.length}</b><span>erros</span></div></div>
+  <div class="row" style="margin-top:20px">${erradas.length ? `<button type="button" class="btn acc" data-act="refazer">Refazer as ${erradas.length} erradas</button>` : ''}<button type="button" class="btn" data-act="sairq">Voltar ao banco</button><a class="btn ghost" href="#desempenho">Ver desempenho</a></div>`;
+  ui.q.ses.err = erradas;
+}
+function responder(i) { const s = ui.q.ses, q = qById(s.ids[s.i]); if (!q || s.ans[q.id] !== undefined || i >= q.alts.length) return; if (limiteAmostra()) return; s.ans[q.id] = i; registra(q, i); save(); render(); }
+
+/* ---------- simulados ---------- */
+let tick = null;
+V.simulados = () => {
+  const S = ui.sim;
+  if (S.run) return simRun();
+  if (S.res) return simRes();
+  const disp = QS().filter(q => !S.cfg.discs.length || S.cfg.discs.includes(q.disc)).length;
+  main.innerHTML = `<div class="head"><div><h1>Simulados</h1><p>Monte uma prova com as disciplinas que quiser. O gabarito só aparece no final.</p></div></div>
+  <div class="card"><h3>Disciplinas</h3><p class="small" style="margin:4px 0 10px">Nenhuma marcada = todas.</p>
+    <div class="row">${DISC.map(d => `<button type="button" class="chip" data-act="simd" data-d="${d.id}" aria-pressed="${S.cfg.discs.includes(d.id)}"><i class="dot" style="background:${d.cor}"></i>${esc(d.nome)}</button>`).join('')}</div>
+    <h3 style="margin-top:18px">Número de questões</h3>
+    <div class="row" style="margin-top:8px">${[5, 10, 20, 30].map(n => `<button type="button" class="chip" data-act="simn" data-n="${n}" aria-pressed="${S.cfg.n === n}" ${n > disp ? 'disabled' : ''}>${n}</button>`).join('')}<span class="small">${disp} disponíveis</span></div>
+    <label class="row" style="margin-top:16px"><input type="checkbox" data-chg="simtempo" ${S.cfg.tempo ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--pri)">Cronometrar (2 minutos por questão)</label>
+    <button type="button" class="btn pri" style="margin-top:18px" data-act="simgo" ${disp ? '' : 'disabled'}>Iniciar simulado com ${Math.min(S.cfg.n, disp)} questões</button>
+  </div>
+  <section class="sec"><h2>Histórico</h2>${st.sims.length ? `<table class="stack"><thead><tr><th>Data</th><th>Questões</th><th>Acerto</th><th>Tempo</th></tr></thead><tbody>${st.sims.slice().reverse().slice(0, 15).map(x => `<tr><td>${dCurta(x.d)}</td><td class="num">${x.n}</td><td class="num">${pct(x.a, x.n)}%</td><td class="num">${mmss(x.dur)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Seus simulados aparecem aqui.</div>'}</section>`;
+};
+function simRun() {
+  const R = ui.sim.run, q = qById(R.ids[R.i]), em = R.ids.filter(id => R.ans[id] === undefined).length;
+  main.innerHTML = `<div class="sim-top"><span class="qnum">Questão ${R.i + 1}/${R.ids.length}</span>${R.fim ? `<span class="timer" id="tmr">${mmss(R.fim - Date.now())}</span>` : ''}<button type="button" class="btn" data-act="simfim">Finalizar</button></div>
+  ${ui.sim.conf ? `<div class="confirm"><span>${em ? `Há ${em} questão(ões) em branco. Finalizar mesmo assim?` : 'Finalizar e ver o resultado?'}</span><span class="sp"></span><button type="button" class="btn pri sm" data-act="simok">Finalizar</button><button type="button" class="btn sm" data-act="simvolta">Continuar</button></div>` : ''}
+  <div class="qgrid">${R.ids.map((id, i) => `<button type="button" data-act="simir" data-i="${i}" class="${R.ans[id] !== undefined ? 'a' : ''} ${i === R.i ? 'cur' : ''}" aria-label="Questão ${i + 1}">${i + 1}</button>`).join('')}</div>
+  <div class="solver"><div class="row"><span class="tag"><i class="dot" style="background:${disc(q.disc).cor}"></i>${esc(disc(q.disc).nome)}</span><span class="tag">· ${esc(q.assunto)}</span></div>
+  <p class="enun">${fmt(q.enunciado)}</p>
+  <div class="alts">${q.alts.map((t, i) => `<button type="button" class="alt ${R.ans[q.id] === i ? 'sel' : ''}" data-act="simresp" data-i="${i}"><span class="l">${L[i]}</span><span>${fmt(t)}</span></button>`).join('')}</div>
+  <div class="qfoot"><button type="button" class="btn" data-act="simant" ${R.i === 0 ? 'disabled' : ''}>${ic('back')}Anterior</button><span class="sp"></span>${R.i < R.ids.length - 1 ? `<button type="button" class="btn pri" data-act="simprox">Próxima${ic('next')}</button>` : '<button type="button" class="btn pri" data-act="simfim">Finalizar</button>'}</div></div>`;
+}
+function simFinaliza() {
+  const R = ui.sim.run; if (!R) return;
+  let a = 0; const por = {};
+  for (const id of R.ids) { const q = qById(id), x = por[q.disc] || (por[q.disc] = [0, 0]); x[1]++; const s = R.ans[id]; if (s !== undefined) { registra(q, s, 'simulado'); if (s === q.correta) { a++; x[0]++; } } }
+  const dur = Date.now() - R.ini;
+  st.sims.push({ d: hoje(), n: R.ids.length, a, dur, por });
+  if (st.sims.length > 60) st.sims = st.sims.slice(-60);
+  ui.sim.res = { ids: R.ids, ans: R.ans, a, dur, por }; ui.sim.run = null; ui.sim.conf = false;
+  save(); if (cur === 'simulados') { render(); scrollTo(0, 0); }
+}
+function simRes() {
+  const r = ui.sim.res, n = r.ids.length;
+  main.innerHTML = `<div class="head"><div><h1>Resultado do simulado</h1><p>${r.a} de ${n} corretas em ${mmss(r.dur)}.</p></div><div class="score">${pct(r.a, n)}%</div></div>
+  <div class="card"><h2 style="margin-bottom:10px">Por disciplina</h2>${Object.entries(r.por).map(([d, [a, t]]) => `<div class="brow"><span class="tag"><i class="dot" style="background:${disc(d).cor}"></i>${esc(disc(d).nome)}</span><div class="bar"><i style="width:${pct(a, t)}%"></i></div><span class="n">${a}/${t}</span></div>`).join('')}</div>
+  <section class="sec"><h2>Gabarito comentado</h2><div class="grid" style="gap:8px">${r.ids.map((id, i) => { const q = qById(id), s = r.ans[id], ok = s === q.correta; return `<details class="rev"><summary><b>${i + 1}.</b> <span class="st ${s === undefined ? 'new' : ok ? 'ok' : 'err'}">${s === undefined ? 'Em branco' : ok ? 'Acertou' : 'Errou'}</span><span class="small">${esc(disc(q.disc).nome)} · ${esc(q.assunto)}</span></summary><p class="enun" style="font-size:14.5px">${fmt(q.enunciado)}</p><p>Sua resposta: <b>${s === undefined ? '—' : L[s]}</b> · Gabarito: <b>${L[q.correta]}</b> (${fmt(q.alts[q.correta])})</p>${q.explicacao ? `<div class="expl">${fmt(q.explicacao)}</div>` : ''}</details>`; }).join('')}</div></section>
+  <div class="row" style="margin-top:20px"><button type="button" class="btn pri" data-act="simnovo">Novo simulado</button>${r.ids.some(id => r.ans[id] !== qById(id).correta) ? '<button type="button" class="btn" data-act="simerr">Treinar as que errei</button>' : ''}</div>`;
+}
+
+/* ---------- flashcards ---------- */
+V.flashcards = () => {
+  const F = ui.fc;
+  if (F.ses) return revisao();
+  if (F.edit) return editor();
+  const due = dueCards().length, all = allCards(), novos = all.filter(c => !st.srs[c.id]).length, mad = all.filter(c => st.srs[c.id] && st.srs[c.id].int >= 21).length, ret = retencao();
+  const b = F.busca.toLowerCase().trim();
+  const decks = DECKS().filter(d => (!F.disc || d.disc === F.disc) && (!b || d.nome.toLowerCase().includes(b)));
+  main.innerHTML = `<div class="head"><div><h1>Flashcards</h1><p>Repetição espaçada (SM-2): cada card volta no dia certo para você não esquecer.</p></div><div class="row"><button type="button" class="btn" data-act="novodeck">Criar baralho</button><button type="button" class="btn pri" data-act="revisar" ${due ? '' : 'disabled'}>Revisar hoje (${due})</button></div></div>
+  <div class="kpis"><div class="kpi"><b>${due}</b><span>para revisar hoje</span></div><div class="kpi"><b>${novos}</b><span>cards novos</span></div><div class="kpi"><b>${mad}</b><span>aprendidos (21+ dias)</span></div><div class="kpi"><b>${ret.c ? ret.p + '%' : '—'}</b><span>retenção em 30 dias</span></div></div>
+  <div class="filters" style="margin-top:20px"><label class="f">Disciplina<select data-chg="fcdisc"><option value="">Todas</option>${DISC.map(d => `<option value="${d.id}" ${F.disc === d.id ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label><label class="f">Buscar baralho<input type="search" data-chg="fcbusca" value="${esc(F.busca)}"></label></div>
+  <div class="grid g3">${decks.map(d => { const s = deckStats(d), meu = (st.meus || []).some(m => m.id === d.id); return `<div class="card deck"><span class="tag"><i class="dot" style="background:${disc(d.disc).cor}"></i>${esc(disc(d.disc).nome)}${meu ? ' · meu' : ''}</span><h3>${esc(d.nome)}</h3><div class="nums"><span class="due"><b>${s.due}</b> revisar</span><span><b>${s.novos}</b> novos</span><span><b>${s.total}</b> total</span></div><div class="bar" title="aprendidos"><i style="width:${pct(s.mad, s.total)}%"></i></div><div class="row"><button type="button" class="btn pri sm" data-act="estudar" data-id="${esc(d.id)}" ${s.total ? '' : 'disabled'}>Estudar</button><button type="button" class="btn sm" data-act="rapida" data-id="${esc(d.id)}" ${s.total ? '' : 'disabled'}>Revisão rápida</button>${meu ? `<button type="button" class="btn ghost sm" data-act="editdeck" data-id="${esc(d.id)}">Editar</button>` : ''}</div></div>`; }).join('') || '<div class="empty">Nenhum baralho encontrado.</div>'}</div>`;
+};
+function iniciaFc(cards, modoR) {
+  if (!cards.length) { toast('Nada para estudar agora neste baralho.'); return; }
+  ui.fc.ses = { fila: cards, modo: modoR, vista: false, total: cards.length, ok: 0 };
+  if (cur !== 'flashcards') location.hash = 'flashcards'; else { render(); scrollTo(0, 0); }
+}
+function revisao() {
+  const S = ui.fc.ses;
+  if (!S.fila.length) {
+    main.innerHTML = `<div class="flash"><div class="fcard"><p class="front">Sessão concluída</p><p class="mut">${S.total} cards revisados. ${S.modo === 'srs' ? 'Os próximos já estão agendados.' : ''}</p></div><div class="row" style="justify-content:center;margin-top:18px"><button type="button" class="btn pri" data-act="fcsair">Voltar aos baralhos</button></div></div>`;
+    return;
+  }
+  const c = S.fila[0], dk = DECKS().find(d => d.id === c.deck) || {}, feitos = S.total - S.fila.length;
+  const prev = g => rotInt(sm2(st.srs[c.id], g).int);
+  main.innerHTML = `<div class="flash"><div class="row" style="margin-bottom:10px"><button type="button" class="btn ghost sm" data-act="fcsair">${ic('back')}Sair</button><span class="sp"></span><span class="small">${S.modo === 'srs' ? 'Repetição espaçada' : 'Revisão rápida'} · ${S.fila.length} restantes</span></div>
+  <div class="bar" style="margin-bottom:16px"><i style="width:${pct(feitos, S.total)}%"></i></div>
+  <div class="fcard"><span class="tag" style="justify-content:center"><i class="dot" style="background:${disc(dk.disc).cor}"></i>${esc(dk.nome || '')}</span><p class="front">${fmt(c.f)}</p>${S.vista ? `<p class="back">${fmt(c.v)}</p>` : ''}</div>
+  ${!S.vista ? '<button type="button" class="btn pri" style="width:100%;margin-top:16px;min-height:54px" data-act="mostrar">Mostrar resposta <span class="kbd" style="color:inherit;opacity:.8">(espaço)</span></button>'
+    : S.modo === 'srs' ? `<div class="grades"><button type="button" class="g1" data-act="nota" data-g="1">Errei<small>${prev(1)}</small></button><button type="button" data-act="nota" data-g="3">Difícil<small>${prev(3)}</small></button><button type="button" data-act="nota" data-g="4">Bom<small>${prev(4)}</small></button><button type="button" class="g4" data-act="nota" data-g="5">Fácil<small>${prev(5)}</small></button></div><p class="kbd" style="text-align:center;margin-top:8px">Teclas <kbd>1</kbd> a <kbd>4</kbd></p>`
+    : '<div class="grades two"><button type="button" class="g1" data-act="nota" data-g="1">Errei</button><button type="button" class="g4" data-act="nota" data-g="5">Acertei</button></div>'}
+  </div>`;
+}
+function nota(g) {
+  const S = ui.fc.ses; if (!S || !S.vista) return;
+  const c = S.fila.shift();
+  if (S.modo === 'srs') st.srs[c.id] = sm2(st.srs[c.id], g);
+  marca('c'); if (g >= 3) marca('co');
+  if (g < 3) S.fila.push(c);
+  S.vista = false; save(); render();
+}
+function editor() {
+  const F = ui.fc;
+  if (F.edit === 'novo') {
+    main.innerHTML = `<div class="head"><div><h1>Novo baralho</h1></div></div><form class="card editor" data-form="novodeck"><label class="f">Nome<input type="text" name="nome" required maxlength="60"></label><label class="f">Disciplina<select name="disc">${DISC.map(d => `<option value="${d.id}">${esc(d.nome)}</option>`).join('')}</select></label><div class="row"><button class="btn pri">Criar e adicionar cards</button><button type="button" class="btn ghost" data-act="fcsair">Cancelar</button></div></form>`;
+    return;
+  }
+  const d = (st.meus || []).find(m => m.id === F.edit);
+  if (!d) { F.edit = null; return V.flashcards(); }
+  main.innerHTML = `<div class="head"><div><span class="tag"><i class="dot" style="background:${disc(d.disc).cor}"></i>${esc(disc(d.disc).nome)}</span><h1 style="margin-top:6px">${esc(d.nome)}</h1></div><button type="button" class="btn" data-act="fcsair">Concluir</button></div>
+  <form class="card editor" data-form="novocard"><label class="f">Frente (pergunta)<textarea name="f" required maxlength="400"></textarea></label><label class="f">Verso (resposta)<textarea name="v" required maxlength="600"></textarea></label><div class="row"><button class="btn pri">Adicionar card</button><span class="small">Use **texto** para negrito.</span></div></form>
+  <section class="sec"><h2>${d.cards.length} cards</h2><div class="cards-list">${d.cards.map(c => `<div><span>${fmt(c[0])}</span><span class="mut">${fmt(c[1])}</span><button type="button" class="btn ghost sm" data-act="delcard" data-id="${esc(c[2])}" aria-label="Excluir card">Excluir</button></div>`).join('') || '<p class="mut">Nenhum card ainda.</p>'}</div>
+  <div style="margin-top:22px">${F.conf ? `<div class="confirm"><span>Excluir o baralho e seus ${d.cards.length} cards?</span><button type="button" class="btn sm" style="color:var(--err)" data-act="deldeckok">Excluir</button><button type="button" class="btn sm" data-act="deldeckno">Cancelar</button></div>` : '<button type="button" class="btn ghost sm" style="color:var(--err)" data-act="deldeck">Excluir baralho</button>'}</div></section>`;
+}
+
+/* ---------- resumos ---------- */
+V.resumos = () => {
+  const R = ui.res;
+  if (R.open) return artigo();
+  const l = RES().filter(r => !R.disc || r.disc === R.disc);
+  main.innerHTML = `<div class="head"><div><h1>Resumos</h1><p>Os temas que mais caem, em leitura curta, com macetes e questões para fixar.</p></div><label class="f" style="min-width:220px">Disciplina<select data-chg="resdisc"><option value="">Todas</option>${DISC.map(d => `<option value="${d.id}" ${R.disc === d.id ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label></div>
+  <div class="grid g3">${l.map(r => `<button type="button" class="card rcard" data-act="abrires" data-id="${esc(r.id)}"><span class="tag"><i class="dot" style="background:${disc(r.disc).cor}"></i>${esc(disc(r.disc).nome)}</span><h3>${esc(r.titulo)}</h3><p class="small">${esc(r.intro || '').slice(0, 120)}${(r.intro || '').length > 120 ? '…' : ''}</p><span class="small">${r.min || 5} min de leitura${st.lidos.includes(r.id) ? ' · <b style="color:var(--ok)">Lido</b>' : ''}</span></button>`).join('') || '<div class="empty">Nenhum resumo nesta disciplina ainda.</div>'}</div>`;
+};
+function artigo() {
+  const r = RES().find(x => x.id === ui.res.open); if (!r) { ui.res.open = null; return V.resumos(); }
+  const lido = st.lidos.includes(r.id), qs = (r.questoes || []).filter(qById);
+  main.innerHTML = `<article class="article"><button type="button" class="btn ghost sm" data-act="fechares">${ic('back')}Resumos</button>
+  <p class="tag" style="margin-top:14px"><i class="dot" style="background:${disc(r.disc).cor}"></i>${esc(disc(r.disc).nome)} · ${r.min || 5} min</p>
+  <h1 style="margin-top:6px">${esc(r.titulo)}</h1>${r.intro ? `<p class="lead">${fmt(r.intro)}</p>` : ''}
+  ${(r.secoes || []).map(s => `<h2>${esc(s.t)}</h2>${s.p ? `<p>${fmt(s.p)}</p>` : ''}${s.lista ? `<ul>${s.lista.map(x => `<li>${fmt(x)}</li>`).join('')}</ul>` : ''}${s.tabela ? `<div class="scroll"><table class="stack"><thead><tr>${s.tabela.cab.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.tabela.linhas.map(l => `<tr>${l.map(c => `<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}`).join('')}
+  ${r.macetes && r.macetes.length ? `<div class="mac"><h3>Macetes</h3><ul>${r.macetes.map(m => `<li>${fmt(m)}</li>`).join('')}</ul></div>` : ''}
+  <div class="card" style="margin-top:22px"><h3>Fixe o conteúdo</h3><div class="row" style="margin-top:10px">${qs.length ? `<button type="button" class="btn pri" data-act="resq">Resolver ${qs.length} questões do tema</button>` : ''}<button type="button" class="btn" data-act="lido">${lido ? 'Marcar como não lido' : 'Marcar como lido'}</button>${iaOn ? `<button type="button" class="btn ghost" data-act="iares">${ic('bot')}Tirar dúvida com a Cúspide</button>` : ''}</div></div>
+  </article>`;
+}
+
+/* ---------- pílulas ---------- */
+let pilObs = null, pilIni = 0;
+V.pilulas = () => {
+  const P = C.pilulas;
+  main.innerHTML = `<div class="head"><div><h1>Pílulas</h1><p>Macetes de um minuto para revisar no intervalo. Arraste para o lado.</p></div><div class="row"><button type="button" class="btn sm" data-act="pilant" aria-label="Anterior">${ic('back')}</button><button type="button" class="btn sm" data-act="pilprox" aria-label="Próxima">${ic('next')}</button></div></div>
+  <div class="sdots" id="sdots">${P.map((_, i) => `<i data-i="${i}"></i>`).join('')}</div>
+  <div class="stories" id="stories" tabindex="0" aria-label="Pílulas">${P.map((p, i) => `<section class="story" data-i="${i}" style="background:linear-gradient(165deg,${disc(p.disc).cor},var(--pri2) 85%)"><span class="d">${esc(disc(p.disc).nome)} · ${i + 1}/${P.length}</span><h2>${esc(p.titulo)}</h2><p>${fmt(p.texto)}</p><button type="button" class="btn" data-act="treinar" data-d="${p.disc}">Treinar questões</button></section>`).join('')}</div>`;
+  const sc = $('#stories');
+  if (pilObs) pilObs.disconnect();
+  pilObs = new IntersectionObserver(es => {
+    for (const e of es) if (e.isIntersecting && e.intersectionRatio > 0.6) {
+      const i = +e.target.dataset.i; pilIni = i;
+      $$('#sdots i').forEach((d, k) => d.classList.toggle('on', k <= i));
+      if (!st.vistos.includes(i)) { st.vistos.push(i); save(); }
+    }
+  }, { root: sc, threshold: [0.6] });
+  $$('.story', sc).forEach(s => pilObs.observe(s));
+  const alvo = $$('.story', sc)[pilIni];
+  if (alvo) requestAnimationFrame(() => { sc.scrollLeft = alvo.offsetLeft - sc.offsetLeft - (sc.clientWidth - alvo.clientWidth) / 2; });
+};
+function pilMove(d) { const sc = $('#stories'); if (!sc) return; const n = C.pilulas.length; pilIni = Math.max(0, Math.min(n - 1, pilIni + d)); const a = $$('.story', sc)[pilIni]; if (a) a.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', inline: 'center', block: 'nearest' }); }
+
+/* ---------- desempenho ---------- */
+V.desempenho = () => {
+  const g = geral(), pd = porDisc(), ret = retencao(), fr = fracos().slice(0, 4);
+  let tq = 0; for (const a of Object.values(st.ativ)) tq += a.c || 0;
+  const dias = []; for (let i = 27; i >= 0; i--) { const d = somaDias(hoje(), -i), a = st.ativ[d] || {}, v = (a.q || 0) + (a.c || 0); dias.push({ d, v }); }
+  const lv = v => v === 0 ? '' : v < 10 ? 'l1' : v < 30 ? 'l2' : 'l3';
+  main.innerHTML = `<div class="head"><div><h1>Desempenho</h1><p>${g.n ? `Você acerta ${g.acc}% das ${g.n} questões que já respondeu.` : 'Responda questões e revise flashcards para ver sua evolução aqui.'}</p></div></div>
+  <div class="kpis"><div class="kpi"><b>${g.n}</b><span>questões respondidas</span></div><div class="kpi"><b>${g.acc}%</b><span>de acerto (última tentativa)</span></div><div class="kpi"><b>${tq}</b><span>revisões de flashcard</span></div><div class="kpi"><b>${ret.c ? ret.p + '%' : '—'}</b><span>retenção em 30 dias</span></div><div class="kpi"><b>${sequencia()}</b><span>dias seguidos</span></div></div>
+  <section class="sec grid g2">
+    <div class="card"><h2 style="margin-bottom:10px">Acerto por disciplina</h2>${pd.length ? pd.map(x => `<div class="brow"><span class="tag"><i class="dot" style="background:${disc(x.id).cor}"></i>${esc(disc(x.id).nome)}</span><div class="bar"><i style="width:${x.acc}%;background:${x.acc >= 70 ? 'var(--ok)' : x.acc >= 50 ? 'var(--acc)' : 'var(--err)'}"></i></div><span class="n">${x.acc}% <span class="small">(${x.n})</span></span></div>`).join('') : '<p class="mut">Sem respostas ainda.</p>'}</div>
+    <div class="card"><h2 style="margin-bottom:10px">Últimos 28 dias</h2><div class="heat">${dias.map(x => `<i class="${lv(x.v)}" title="${dCurta(x.d)}: ${x.v} atividades"></i>`).join('')}</div><p class="small" style="margin-top:10px">Cada quadrado é um dia; mais escuro = mais questões e cards.</p>
+      <h3 style="margin-top:18px">Pontos a reforçar</h3>${fr.length ? `<div class="grid" style="gap:8px;margin-top:8px">${fr.map(x => `<div class="row"><span class="tag"><i class="dot" style="background:${disc(x.id).cor}"></i>${esc(disc(x.id).nome)} · ${x.acc}%</span><span class="sp"></span><button type="button" class="btn sm" data-act="treinar" data-d="${x.id}">Treinar</button></div>`).join('')}</div>` : '<p class="mut" style="margin-top:6px">Nenhuma disciplina abaixo de 80% com 2 ou mais questões.</p>'}</div>
+  </section>
+  <section class="sec"><h2>Simulados</h2>${st.sims.length ? `<div class="card">${st.sims.slice(-8).map((x, i) => `<div class="brow"><span>${dCurta(x.d)} · ${x.n} questões</span><div class="bar"><i style="width:${pct(x.a, x.n)}%"></i></div><span class="n">${pct(x.a, x.n)}%</span></div>`).join('')}</div>` : '<div class="empty">Nenhum simulado feito.</div>'}</section>`;
+};
+
+/* ---------- cronograma ---------- */
+const OBJ = ['Residência', 'Concurso público', 'Provas da graduação', 'Revisão geral'];
+function gerarPlano(cfg) {
+  const ini = hoje(), fim = cfg.prova && cfg.prova > ini ? cfg.prova : somaDias(ini, 55), total = Math.min(difDias(ini, fim), 120);
+  const ordem = DISC.map(d => d.id).concat(cfg.prio);
+  const usados = new Set(); let k = 0; const dias = [];
+  for (let i = 0; i <= total; i++) {
+    const d = somaDias(ini, i), wd = new Date(d + 'T12:00:00').getDay();
+    if (!cfg.dias.includes(wd)) continue;
+    const t = [], resta = difDias(d, fim);
+    if (cfg.prova && resta > 0 && resta <= 7 && resta % 2 === 1) t.push({ i: 's', k: 'sim' });
+    else {
+      const d1 = ordem[k++ % ordem.length]; let d2 = ordem[k++ % ordem.length]; if (d2 === d1) d2 = ordem[k++ % ordem.length];
+      const n = Math.max(5, Math.round(cfg.horas * 8 / 2));
+      t.push({ i: 'a', k: 'q', d: d1, n }, { i: 'b', k: 'q', d: d2, n });
+      const r = RES().find(r => (r.disc === d1 || r.disc === d2) && !usados.has(r.id));
+      if (r) { usados.add(r.id); t.push({ i: 'r', k: 'res', r: r.id }); }
+    }
+    t.push({ i: 'f', k: 'fc' });
+    dias.push({ d, t });
+  }
+  return { cfg, dias, feitos: {} };
+}
+function tarefaTxt(t) {
+  if (t.k === 'q') return `${t.n} questões de ${disc(t.d).nome}`;
+  if (t.k === 'res') { const r = RES().find(x => x.id === t.r); return 'Ler resumo: ' + (r ? r.titulo : 'tema'); }
+  if (t.k === 'sim') return 'Simulado de 20 questões';
+  return 'Revisar os flashcards do dia';
+}
+function tarefasHTML(dia) {
+  return `<ul class="tasks">${dia.t.map(t => { const id = dia.d + t.i, ok = !!st.plano.feitos[id]; return `<li class="${ok ? 'done' : ''}"><input type="checkbox" data-chg="task" data-id="${id}" ${ok ? 'checked' : ''} aria-label="Concluída"><span style="flex:1">${esc(tarefaTxt(t))}</span>${dia.d <= hoje() && !ok ? `<button type="button" class="btn sm" data-act="fazer" data-dia="${dia.d}" data-t="${t.i}">Fazer</button>` : ''}</li>`; }).join('')}</ul>`;
+}
+V.cronograma = () => {
+  const P = st.plano, R = ui.cr;
+  if (!P || R.edit) {
+    const c = R.cfg || (P ? { ...P.cfg, prio: P.cfg.prio.slice(), dias: P.cfg.dias.slice() } : { obj: 'Residência', prova: '', horas: 2, dias: [1, 2, 3, 4, 5], prio: [] });
+    R.cfg = c;
+    main.innerHTML = `<div class="head"><div><h1>Cronograma de estudos</h1><p>Diga quando é a prova e quanto tempo você tem; o plano distribui questões, resumos, flashcards e simulados até lá.</p></div></div>
+    <form class="card grid" style="gap:16px" data-form="plano">
+      <div class="filters" style="margin:0"><label class="f">Objetivo<select name="obj">${OBJ.map(o => `<option ${c.obj === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+      <label class="f">Data da prova<input type="date" name="prova" value="${esc(c.prova)}" min="${somaDias(hoje(), 1)}"></label>
+      <label class="f">Horas por dia<select name="horas">${[1, 2, 3, 4, 5, 6].map(h => `<option value="${h}" ${+c.horas === h ? 'selected' : ''}>${h} h</option>`).join('')}</select></label></div>
+      <div><h3>Dias de estudo</h3><div class="row" style="margin-top:8px">${[1, 2, 3, 4, 5, 6, 0].map(w => `<button type="button" class="chip" data-act="crdia" data-w="${w}" aria-pressed="${c.dias.includes(w)}">${DSEM[w]}</button>`).join('')}</div></div>
+      <div><h3>Disciplinas prioritárias</h3><p class="small" style="margin:4px 0 8px">Aparecem com o dobro de frequência.</p><div class="row">${DISC.map(d => `<button type="button" class="chip" data-act="crprio" data-d="${d.id}" aria-pressed="${c.prio.includes(d.id)}"><i class="dot" style="background:${d.cor}"></i>${esc(d.nome)}</button>`).join('')}</div></div>
+      <p class="small">Sem data de prova, o plano cobre as próximas 8 semanas.</p>
+      <div class="row"><button class="btn pri">${P ? 'Gerar novo plano' : 'Gerar cronograma'}</button>${P ? '<button type="button" class="btn ghost" data-act="crcancel">Cancelar</button>' : ''}</div>
+    </form>`;
+    return;
+  }
+  const tot = P.dias.reduce((s, d) => s + d.t.length, 0), feitos = Object.keys(P.feitos).length;
+  const base = new Date(hoje() + 'T12:00:00'); const seg = somaDias(hoje(), -((base.getDay() + 6) % 7) + R.sem * 7);
+  const semana = []; for (let i = 0; i < 7; i++) semana.push(somaDias(seg, i));
+  const falta = P.cfg.prova ? difDias(hoje(), P.cfg.prova) : null;
+  main.innerHTML = `<div class="head"><div><h1>Cronograma</h1><p>${esc(P.cfg.obj)}${falta !== null ? ` · prova em ${falta} ${falta === 1 ? 'dia' : 'dias'} (${dCurta(P.cfg.prova)})` : ''} · ${P.cfg.horas} h por dia</p></div><div class="row"><button type="button" class="btn" data-act="credit">Editar plano</button></div></div>
+  <div class="card"><div class="row"><b>${pct(feitos, tot)}% concluído</b><span class="small">${feitos} de ${tot} tarefas</span></div><div class="bar" style="margin-top:8px"><i style="width:${pct(feitos, tot)}%"></i></div></div>
+  <div class="row" style="margin:22px 0 6px"><button type="button" class="btn sm" data-act="crsem" data-d="-1" aria-label="Semana anterior">${ic('back')}</button><h2>${dCurta(semana[0])} a ${dCurta(semana[6])}</h2><button type="button" class="btn sm" data-act="crsem" data-d="1" aria-label="Próxima semana">${ic('next')}</button>${R.sem ? '<button type="button" class="btn ghost sm" data-act="crsem" data-d="0">Hoje</button>' : ''}</div>
+  <div class="week">${semana.map(d => { const dia = P.dias.find(x => x.d === d); return `<div class="day ${d === hoje() ? 'is-today' : ''}"><div class="when">${dSem(d)}<small>${dCurta(d)}${d === hoje() ? ' · hoje' : ''}</small></div><div>${dia ? tarefasHTML(dia) : `<p class="mut">${d < P.dias[0]?.d || d > P.dias[P.dias.length - 1]?.d ? 'Fora do período do plano' : 'Descanso'}</p>`}</div></div>`; }).join('')}</div>
+  <div style="margin-top:22px">${R.conf ? '<div class="confirm"><span>Apagar o cronograma e o progresso das tarefas?</span><button type="button" class="btn sm" style="color:var(--err)" data-act="crdelok">Apagar</button><button type="button" class="btn sm" data-act="crdelno">Cancelar</button></div>' : '<button type="button" class="btn ghost sm" style="color:var(--err)" data-act="crdel">Apagar cronograma</button>'}</div>`;
+};
+
+/* ---------- assistente ---------- */
+function ctxQuestao(q) { return `Questão de ${disc(q.disc).nome} (${q.assunto}):\n${q.enunciado}\n${q.alts.map((a, i) => L[i] + ') ' + a).join('\n')}\nGabarito: ${L[q.correta]}.${q.explicacao ? '\nComentário do banco: ' + q.explicacao : ''}`; }
+V.assistente = () => {
+  const A = ui.ia;
+  if (!iaOn) {
+    main.innerHTML = `<div class="head"><div><h1>Cúspide IA</h1><p>Tutora que explica questões, tira dúvidas e cria questões parecidas.</p></div></div><div class="card"><p>A assistente ainda não está ativada neste servidor.</p></div>`;
+    return;
+  }
+  const sug = ['Explique a classificação de Kennedy com exemplos', 'Diferença entre cisto dentígero e queratocisto', 'Como calcular a dose máxima de articaína?', 'Crie 3 perguntas rápidas de endodontia'];
+  main.innerHTML = `<div class="head"><div><h1>Cúspide IA</h1><p>Pergunte qualquer coisa de odontologia. Confira condutas clínicas em fontes oficiais.</p></div>${A.msgs.length ? '<button type="button" class="btn ghost sm" data-act="ianova">Nova conversa</button>' : ''}</div>
+  <div class="chat">${A.ctx ? `<div class="expl small"><b>Contexto:</b> ${esc(A.ctx.slice(0, 220))}${A.ctx.length > 220 ? '…' : ''}</div>` : ''}
+    <div class="msgs" id="msgs">${A.msgs.map((m, k) => m.gq ? genqHTML(m, k) : `<div class="msg ${m.r} ${m.wait ? 'wait' : ''}">${esc(m.t || (m.wait ? 'Pensando…' : ''))}</div>`).join('')}</div>
+    ${A.msgs.length ? '' : `<div class="row">${sug.map(s => `<button type="button" class="chip" data-act="iasug">${esc(s)}</button>`).join('')}</div>`}
+    <form class="compose" data-form="ia"><textarea name="t" id="iain" placeholder="Escreva sua dúvida" maxlength="4000" ${A.busy ? 'disabled' : ''}></textarea><button class="btn pri" ${A.busy ? 'disabled' : ''}>Enviar</button></form>
+  </div>`;
+  const ms = $('#msgs'); if (ms && ms.lastElementChild) ms.lastElementChild.scrollIntoView({ block: 'nearest' });
+};
+function genqHTML(m, k) {
+  const g = m.gq, done = m.ans !== undefined && m.ans !== null;
+  return `<div class="genq"><b>Questão gerada pela IA</b><p>${esc(g.enunciado)}</p><div class="alts">${g.alternativas.map((t, i) => `<button type="button" class="alt ${done ? (i === g.correta ? 'ok' : i === m.ans ? 'err' : '') : ''}" data-act="gqresp" data-m="${k}" data-i="${i}" ${done ? 'disabled' : ''}><span class="l">${L[i]}</span><span>${esc(t)}</span></button>`).join('')}</div>${done ? `<div class="expl">${esc(g.explicacao)}</div>${m.salva ? '<p class="small">Salva no seu banco de questões.</p>' : `<button type="button" class="btn sm" data-act="gqsalva" data-m="${k}">Salvar no meu banco</button>`}` : ''}</div>`;
+}
+async function iaEnvia(texto) {
+  const A = ui.ia; if (!iaOn || A.busy || !texto.trim()) return;
+  A.msgs.push({ r: 'u', t: texto.trim() });
+  const mensagens = A.msgs.filter(m => !m.gq && !m.wait && m.t).map(m => ({ role: m.r === 'u' ? 'user' : 'assistant', content: m.t }));
+  const alvo = { r: 'a', t: '', wait: true }; A.msgs.push(alvo); A.busy = true;
+  if (cur !== 'assistente') location.hash = 'assistente'; else render();
+  try { alvo.t = (await api('/ia/chat', { method: 'POST', body: { mensagens, contexto: A.ctx || undefined } })).texto; }
+  catch (e) { alvo.t = e.message || 'Não consegui responder agora. Tente de novo.'; alvo.erro = true; }
+  alvo.wait = false; A.busy = false; if (cur === 'assistente') render();
+}
+async function iaSimilar(q) {
+  const A = ui.ia; if (!iaOn || A.busy) return;
+  A.ctx = ctxQuestao(q); A.discCtx = q.disc;
+  A.msgs.push({ r: 'u', t: 'Crie uma questão parecida com esta.' }); A.msgs.push({ r: 'a', t: '', wait: true }); A.busy = true;
+  location.hash = 'assistente'; if (cur === 'assistente') render();
+  const alvo = A.msgs[A.msgs.length - 1];
+  try {
+    const v = await api('/ia/questao', { method: 'POST', body: { contexto: A.ctx } });
+    A.msgs[A.msgs.length - 1] = { r: 'a', gq: v, ans: null };
+  } catch (e) { alvo.t = e.message || 'Não consegui gerar a questão agora. Tente de novo.'; alvo.erro = true; alvo.wait = false; }
+  A.busy = false; if (cur === 'assistente') render();
+}
+
+/* ---------- minha conta ---------- */
+const OBJETIVOS = ['Graduação', 'Residência', 'Concurso público', 'Especialização', 'Revisão geral'];
+V.conta = () => {
+  const I = ui.imp;
+  main.innerHTML = `<div class="head"><div><h1>Minha conta</h1><p>${esc(aluno.email)}</p></div><button type="button" class="btn" data-act="sair">Sair</button></div>
+  <div class="grid g2">
+    <form class="card grid" style="gap:12px" data-form="perfil"><h2>Dados</h2>
+      <label class="f">Nome<input type="text" name="nome" value="${esc(aluno.nome)}" required maxlength="120"></label>
+      <label class="f">Objetivo<select name="objetivo"><option value="">Não informado</option>${OBJETIVOS.map(o => `<option ${aluno.objetivo === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+      <button class="btn pri">Salvar</button>${I.msgPerfil ? `<p role="status" class="small">${esc(I.msgPerfil)}</p>` : ''}</form>
+    <form class="card grid" style="gap:12px" data-form="senha"><h2>Trocar senha</h2>
+      <label class="f">Senha atual<input type="password" name="atual" required autocomplete="current-password" style="min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14.5px;background:var(--card)"></label>
+      <label class="f">Nova senha (mínimo 6)<input type="password" name="nova" required minlength="6" autocomplete="new-password" style="min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14.5px;background:var(--card)"></label>
+      <button class="btn">Trocar senha</button>${I.msgSenha ? `<p role="status" class="small">${esc(I.msgSenha)}</p>` : ''}</form>
+  </div>
+  <section class="sec card"><h2>Aparência</h2><p class="mut" style="margin:6px 0 12px">Vale só para este aparelho. Automático segue o tema do sistema.</p>
+    <div class="row">${[['', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([v, n]) => `<button type="button" class="chip" data-act="tema" data-v="${v}" aria-pressed="${(document.documentElement.dataset.theme || '') === v}">${n}</button>`).join('')}</div></section>
+  <section class="sec card"><h2>Seu progresso</h2><p class="mut" style="margin:6px 0 12px">${SYNC[modo]}. Copie uma cópia em JSON ou recomece do zero.</p>
+    <div class="row"><button type="button" class="btn" data-act="copiarprog">Copiar progresso (JSON)</button>${I.conf === 'zerar' ? '<div class="confirm"><span>Apagar respostas, flashcards, simulados e cronograma?</span><button type="button" class="btn sm" style="color:var(--err)" data-act="zerarok">Apagar tudo</button><button type="button" class="btn sm" data-act="cancconf">Cancelar</button></div>' : '<button type="button" class="btn ghost" style="color:var(--err)" data-act="zerar">Zerar progresso</button>'}</div></section>`;
+};
+
+/* ---------- assinatura ---------- */
+const brl = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const diasEntre = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+const diaAntes = d => somaDias(d, -1);
+/** Faixa no Início: teste grátis acabando ou versão gratuita */
+function avisoAcesso() {
+  const A = acesso;
+  if (A.motivo === 'teste') { const n = diasEntre(A.hoje, A.teste_ate); return `<div class="aviso-ass"><span>${ic('card')}Teste grátis: ${n === 1 ? 'último dia' : `faltam ${n} dias`} de acesso completo.</span><a class="btn sm pri" href="#assinatura">Assinar</a></div>`; }
+  if (A.motivo === 'amostra') return `<div class="aviso-ass"><span>${ic('card')}Versão gratuita: parte do conteúdo e ${A.questoesDia} questões por dia, sem a Cúspide IA.</span><a class="btn sm pri" href="#assinatura">Assinar e liberar tudo</a></div>`;
+  return '';
+}
+/** Versão gratuita: barra a resposta depois de N questões no dia */
+function limiteAmostra() {
+  if (acesso.motivo !== 'amostra' || ((st.ativ[hoje()] || {}).q || 0) < acesso.questoesDia) return false;
+  toast(`Limite de ${acesso.questoesDia} questões por dia da versão gratuita. Assine para continuar hoje.`);
+  location.hash = 'assinatura';
+  return true;
+}
+/** Relê a situação de acesso (depois de pagar ou cancelar) e o conteúdo, se mudou */
+async function atualizaAcesso() {
+  const antes = acesso.liberado, me = await api('/me');
+  acesso = me.acesso; iaOn = !!me.ia && acesso.liberado;
+  if (antes !== acesso.liberado) { C = await api('/conteudo'); DISC = C.disciplinas; }
+}
+function carregaAss() {
+  const S = ui.ass; S.carregando = true;
+  Promise.all([api('/assinatura'), atualizaAcesso()]).then(([d]) => { S.dados = d; }).catch(e => { S.dados = { erro: e.message }; }).finally(() => { S.carregando = false; if (cur === 'assinatura') render(); });
+}
+V.assinatura = () => {
+  const S = ui.ass, D = S.dados;
+  if (!D && !S.carregando) carregaAss();
+  const head = `<div class="head"><div><h1>Assinatura</h1><p>Acesso completo a questões, simulados, flashcards, resumos e Cúspide IA.</p></div>${D && !D.erro ? '<button type="button" class="btn sm" data-act="assatualiza">Atualizar</button>' : ''}</div>`;
+  if (!D) { main.innerHTML = head + '<p class="mut">Carregando…</p>'; return; }
+  if (D.erro) { main.innerHTML = head + `<div class="empty">${esc(D.erro)}</div>`; return; }
+  const A = D.acesso, s = A.assinatura, P = s ? D.planos.find(p => p.id === s.plano) : null;
+  let situacao;
+  if (A.motivo === 'livre') situacao = 'A cobrança não está ativada neste servidor: o acesso completo está liberado para todos.';
+  else if (A.motivo === 'equipe') situacao = 'Professores e administradores têm acesso completo, sem assinatura.';
+  else if (s && s.status === 'pendente') situacao = `Aguardando o pagamento do plano <b>${esc(P.nome)}</b> (${brl(s.valor)}). Assim que o Asaas confirmar, o acesso é liberado.${A.motivo === 'teste' ? ` Seu teste grátis continua até ${dataBr(diaAntes(A.teste_ate))}.` : ''}`;
+  else if (A.motivo === 'assinatura') situacao = s.status === 'cancelada' ? `Assinatura cancelada. Seu acesso continua até <b>${dataBr(s.valido_ate)}</b>.`
+    : s.status === 'atrasada' ? `Pagamento em atraso. Acesso até <b>${dataBr(s.valido_ate)}</b>; pague a fatura para não perder o acesso.`
+    : `Plano <b>${esc(P.nome)}</b> ativo (${brl(s.valor)}). Acesso garantido até <b>${dataBr(s.valido_ate)}</b>; renova automaticamente.`;
+  else if (A.motivo === 'teste') situacao = `Você está no teste grátis, com acesso completo até <b>${dataBr(diaAntes(A.teste_ate))}</b>. Assinando agora, a primeira cobrança vence no fim do teste.`;
+  else situacao = `Seu teste grátis acabou. Na versão gratuita você tem parte do conteúdo e ${acesso.questoesDia} questões por dia, sem a Cúspide IA.`;
+  const fatura = s && s.fatura_url && s.status !== 'cancelada' ? `<a class="btn pri" href="${esc(s.fatura_url)}" target="_blank" rel="noopener">Pagar fatura</a>` : '';
+  const podeAssinar = D.cobranca && ['teste', 'amostra', 'assinatura'].includes(A.motivo) && (!s || s.status === 'pendente' || (s.status === 'cancelada' && A.motivo !== 'assinatura'));
+  const podeCancelar = s && ['ativa', 'atrasada'].includes(s.status);
+  main.innerHTML = head + `<section class="card"><h2>Situação</h2><p style="margin-top:8px">${situacao}</p>
+    ${fatura || podeCancelar ? `<div class="row" style="margin-top:14px">${fatura}${podeCancelar ? (S.conf ? '<span class="confirm"><span>Cancelar a renovação? O acesso continua até o fim do período pago.</span><button type="button" class="btn sm" style="color:var(--err)" data-act="asscancelaok">Cancelar assinatura</button><button type="button" class="btn sm" data-act="asscancelano">Voltar</button></span>' : '<button type="button" class="btn ghost" style="color:var(--err)" data-act="asscancela">Cancelar assinatura</button>') : ''}</div>` : ''}</section>
+  ${podeAssinar ? `<section class="sec"><h2>${s && s.status === 'pendente' ? 'Trocar de plano' : 'Escolha seu plano'}</h2><p class="small" style="margin:4px 0 12px">Pagamento por Pix, boleto ou cartão na página segura do Asaas. Cancele quando quiser.</p>
+    ${D.temCpf ? '' : '<label class="f" style="max-width:260px;margin-bottom:14px">CPF (exigido para emitir a cobrança)<input type="text" id="asscpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" required></label>'}
+    <div class="planos">${D.planos.map(p => `<div class="card plano"><h3>${esc(p.nome)}</h3><p class="preco">${brl(p.valor)}</p><p class="small">${p.meses === 1 ? 'por mês' : `a cada ${p.meses} meses · equivale a ${brl(p.valor / p.meses)}/mês`}</p>
+      <button type="button" class="btn ${p.id === 'anual' ? 'pri' : ''}" data-act="assina" data-p="${p.id}" ${S.enviando ? 'disabled' : ''}>${S.enviando === p.id ? 'Gerando cobrança…' : s && s.plano === p.id && s.status === 'pendente' ? 'Gerar nova fatura' : 'Assinar'}</button></div>`).join('')}</div></section>` : ''}
+  ${D.pagamentos.length ? `<section class="sec card"><h2>Pagamentos</h2><table class="stack" style="margin-top:10px"><thead><tr><th style="text-align:center">Vencimento</th><th style="text-align:right">Valor</th><th>Forma</th><th>Situação</th><th style="text-align:center">Pago em</th><th></th></tr></thead><tbody>${D.pagamentos.map(p => `<tr><td style="text-align:center">${dataBr(p.vencimento)}</td><td class="num">${brl(p.valor)}</td><td>${({ PIX: 'Pix', BOLETO: 'Boleto', CREDIT_CARD: 'Cartão' })[p.forma] || '—'}</td><td>${({ PENDING: 'Aguardando', RECEIVED: 'Pago', CONFIRMED: 'Pago', RECEIVED_IN_CASH: 'Pago', OVERDUE: 'Vencido', REFUNDED: 'Estornado' })[p.status] || esc(p.status)}</td><td style="text-align:center">${dataBr(p.pago_em)}</td><td style="text-align:right">${p.fatura_url ? `<a href="${esc(p.fatura_url)}" target="_blank" rel="noopener">Fatura</a>` : ''}</td></tr>`).join('')}</tbody></table></section>` : ''}`;
+};
+
+/* ---------- minhas questões (professor parceiro) ---------- */
+const STATUS_Q = { rascunho: ['Rascunho', 'new'], em_revisao: ['Em revisão', 'warn'], publicada: ['Publicada', 'ok'], recusada: ['Recusada', 'err'] };
+const NIVEIS_Q = ['Graduação', 'Residência', 'Concurso', 'Especialização'];
+const stQ = s => `<span class="st ${STATUS_Q[s][1]}">${STATUS_Q[s][0]}</span>`;
+const dataBr = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '';
+/** Questão inteira com o gabarito e os comentários (revisão e questão publicada) */
+const qPreview = q => `<p class="enun">${fmt(q.enunciado)}</p>
+  <div class="alts">${q.alts.map((t, i) => `<div class="alt ${i === q.correta ? 'ok' : ''}"><span class="l">${L[i]}</span><span>${fmt(t)}${q.coment[i] ? `<span class="cm" style="display:block">${fmt(q.coment[i])}</span>` : ''}</span></div>`).join('')}</div>
+  ${q.explicacao ? `<div class="expl"><b>Comentário</b><p style="margin-top:4px">${fmt(q.explicacao)}</p></div>` : ''}`;
+function carregaAut() {
+  const A = ui.aut; A.carregando = true;
+  api('/prof/questoes').then(r => { A.lista = r.questoes; }).catch(e => { A.lista = []; toast(e.message); }).finally(() => { A.carregando = false; if (cur === 'autoria' && !A.edit) render(); });
+}
+V.autoria = () => {
+  if (!aluno.professor) { location.hash = 'inicio'; return; }
+  const A = ui.aut;
+  if (A.edit) { editorQ(); return; }
+  if (!A.lista && !A.carregando) carregaAut();
+  const todas = A.lista || [], l = todas.filter(q => !A.filtro || q.status === A.filtro);
+  const filtros = [['', 'Todas', todas.length], ...Object.entries(STATUS_Q).map(([k, v]) => [k, v[0], todas.filter(q => q.status === k).length])];
+  main.innerHTML = `<div class="head"><div><h1>Minhas questões</h1><p>Depois de aprovadas na revisão, entram no banco de todos os alunos com o seu nome.</p></div><button type="button" class="btn pri" data-act="autnova">Nova questão</button></div>
+  <div class="row" style="margin-bottom:14px">${filtros.map(([k, n, c]) => `<button type="button" class="chip" data-act="autfiltro" data-v="${k}" aria-pressed="${A.filtro === k}">${n} <b>${c}</b></button>`).join('')}</div>
+  ${!A.lista ? '<p class="mut">Carregando…</p>' : l.length ? `<div class="qlist">${l.map(q => `<button type="button" class="qrow" data-act="autabre" data-id="${esc(q.id)}"><i class="dot" style="background:${disc(q.disc).cor}"></i><span><span class="t">${esc(q.enunciado)}</span><span class="small">${esc(disc(q.disc).nome)} · ${esc(q.assunto)} · ${esc(q.nivel)} · ${dataBr(q.atualizado)}${q.status === 'recusada' && q.motivo ? ` · <b style="color:var(--err)">Motivo: ${esc(q.motivo)}</b>` : ''}</span></span>${stQ(q.status)}</button>`).join('')}</div>`
+    : `<div class="empty">${todas.length ? 'Nenhuma questão nesta situação.' : 'Você ainda não escreveu questões. Clique em "Nova questão".'}</div>`}`;
+};
+function editorQ() {
+  const A = ui.aut, q = A.edit, nova = !q.id;
+  const topo = `<div class="head"><div><button type="button" class="btn ghost sm" data-act="autvolta">${ic('back')}Minhas questões</button><h1 style="margin-top:8px">${nova ? 'Nova questão' : 'Editar questão'}</h1></div>${nova ? '' : stQ(q.status)}</div>`;
+  if (q.status === 'publicada') {
+    main.innerHTML = topo + `<div class="card"><div class="row"><span class="tag"><i class="dot" style="background:${disc(q.disc).cor}"></i>${esc(disc(q.disc).nome)}</span><span class="tag">· ${esc(q.assunto)} · ${esc(q.nivel)}</span></div>${qPreview(q)}<p class="small" style="margin-top:12px">Questão publicada: para alterar, fale com o administrador.</p></div>`;
+    return;
+  }
+  const altRow = i => `<div class="altedit"><label class="certa" title="Alternativa correta"><input type="radio" name="correta" value="${i}" ${q.correta === i ? 'checked' : ''} ${i === 0 ? 'required' : ''}><span>${L[i]}</span></label>
+    <textarea name="alt${i}" placeholder="Alternativa ${L[i]}${i < 2 ? '' : ' (opcional)'}" ${i < 2 ? 'required' : ''} maxlength="1000">${esc(q.alts[i] || '')}</textarea>
+    <textarea name="com${i}" placeholder="Por que está certa ou errada (opcional)" maxlength="2000">${esc(q.coment[i] || '')}</textarea></div>`;
+  main.innerHTML = topo + `${q.status === 'recusada' && q.motivo ? `<div class="confirm" style="background:var(--errbg);margin-bottom:14px"><b style="color:var(--err)">Recusada na revisão:</b><span>${esc(q.motivo)}</span></div>` : ''}
+  <form class="card grid" style="gap:14px" data-form="autq">
+    <div class="filters" style="margin:0">
+      <label class="f">Disciplina<select name="disc" required>${DISC.map(d => `<option value="${d.id}" ${q.disc === d.id ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label>
+      <label class="f">Assunto<input type="text" name="assunto" value="${esc(q.assunto)}" maxlength="120" placeholder="Ex.: Irrigação" required></label>
+      <label class="f">Nível<select name="nivel">${NIVEIS_Q.map(n => `<option ${q.nivel === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label class="f">Dificuldade<select name="dif">${[1, 2, 3].map(n => `<option value="${n}" ${q.dif === n ? 'selected' : ''}>${DIFS[n]}</option>`).join('')}</select></label>
+    </div>
+    <label class="f">Enunciado<textarea name="enunciado" required maxlength="5000" style="min-height:110px">${esc(q.enunciado)}</textarea></label>
+    <div><b>Alternativas</b><p class="small" style="margin:2px 0 8px">Marque a bolinha da correta. Use **texto** para negrito.</p><div class="grid" style="gap:8px">${[0, 1, 2, 3, 4].map(altRow).join('')}</div></div>
+    <label class="f">Comentário geral (opcional)<textarea name="explicacao" maxlength="5000">${esc(q.explicacao)}</textarea></label>
+    <div class="row"><button class="btn pri" name="acao" value="enviar" ${A.salvando ? 'disabled' : ''}>Enviar para revisão</button><button class="btn" name="acao" value="rascunho" ${A.salvando ? 'disabled' : ''}>Salvar rascunho</button><span class="sp"></span>
+      ${nova ? '' : `<span id="autexc"><button type="button" class="btn ghost" style="color:var(--err)" data-act="autexc">Excluir</button></span>`}</div>
+    ${q.status === 'em_revisao' ? '<p class="small">Esta questão está em revisão. Se salvar como rascunho, ela sai da fila de revisão.</p>' : ''}
+  </form>`;
+  if (nova) { const f = $('[name=assunto]'); if (f) f.focus(); }
+}
+
+/* ---------- administração ---------- */
+function carregaRev() {
+  const RV = ui.rev; RV.carregando = true;
+  Promise.all([api('/admin/revisao'), api('/admin/usuarios' + (RV.busca ? '?busca=' + encodeURIComponent(RV.busca) : ''))])
+    .then(([r, u]) => { RV.lista = r.questoes; RV.usu = u.usuarios; })
+    .catch(e => { RV.lista = RV.lista || []; RV.usu = RV.usu || []; toast(e.message); })
+    .finally(() => { RV.carregando = false; if (cur === 'admin') render(); });
+}
+const EXEMPLO = JSON.stringify({ disciplinas: [{ id: 'endo', nome: 'Endodontia', cor: '#c0392b' }], questoes: [{ id: 'endo-0100', disc: 'endo', assunto: 'Irrigação', nivel: 'Graduação', dif: 2, enunciado: 'Texto do enunciado', alts: ['Alternativa A', 'Alternativa B', 'Alternativa C', 'Alternativa D', 'Alternativa E'], correta: 2, coment: ['Por que A está errada', '…', 'Por que C está certa', '…', '…'], explicacao: 'Comentário geral' }], decks: [{ id: 'd-endo-2', disc: 'endo', nome: 'Nome do baralho', cards: [['Frente', 'Verso']] }], resumos: [{ id: 'r-endo-2', disc: 'endo', titulo: 'Título', min: 5, intro: 'Introdução', secoes: [{ t: 'Seção', lista: ['item 1', 'item 2'] }, { t: 'Tabela', tabela: { cab: ['Coluna 1', 'Coluna 2'], linhas: [['a', 'b']] } }], macetes: ['Macete'], questoes: ['endo-0100'] }] }, null, 2);
+V.admin = () => {
+  if (!aluno.admin) { location.hash = 'inicio'; return; }
+  const I = ui.imp, R = I.resumo;
+  if (!R && !I.carregando) { I.carregando = true; api('/admin/resumo').then(r => { I.resumo = r; }).catch(e => { I.resumo = { erro: e.message }; }).finally(() => { I.carregando = false; if (cur === 'admin') render(); }); }
+  const RV = ui.rev;
+  if (!RV.lista && !RV.carregando) carregaRev();
+  const k = (v, t) => `<div class="kpi"><b>${v ?? '—'}</b><span>${t}</span></div>`;
+  const revisao = `<section class="sec card"><h2>Revisão de questões${RV.lista && RV.lista.length ? ` <span class="badge">${RV.lista.length}</span>` : ''}</h2><p class="small" style="margin:4px 0 12px">Questões enviadas pelos professores. Aprovadas entram no banco de todos os alunos; recusadas voltam para o professor com o motivo.</p>
+    ${!RV.lista ? '<p class="mut">Carregando…</p>' : RV.lista.length ? `<div class="grid">${RV.lista.map(q => `<div class="revq">
+      <div class="row"><span class="tag"><i class="dot" style="background:${disc(q.disc).cor}"></i>${esc(disc(q.disc).nome)}</span><span class="tag">· ${esc(q.assunto)} · ${esc(q.nivel)} · ${DIFS[q.dif]}</span><span class="sp"></span><span class="small">${esc(q.autor)} · enviada em ${dataBr(q.enviado)}</span></div>
+      ${qPreview(q)}
+      ${RV.recusa === q.id ? `<form class="grid" style="gap:8px;margin-top:12px" data-form="revrecusa" data-id="${esc(q.id)}"><label class="f">Motivo da recusa (o professor vai ver)<textarea name="motivo" required maxlength="500"></textarea></label><div class="row"><button class="btn" style="color:var(--err)">Recusar</button><button type="button" class="btn ghost" data-act="revcancela">Cancelar</button></div></form>`
+        : `<div class="row" style="margin-top:12px"><button type="button" class="btn pri" data-act="revaprova" data-id="${esc(q.id)}">Aprovar e publicar</button><button type="button" class="btn" data-act="revrecusa" data-id="${esc(q.id)}">Recusar…</button></div>`}
+    </div>`).join('')}</div>` : '<p class="mut">Nenhuma questão aguardando revisão.</p>'}</section>
+  <section class="sec card"><h2>Professores parceiros</h2><p class="small" style="margin:4px 0 12px">O professor cria a conta normalmente; depois procure pelo nome ou e-mail e torne-o professor. Ele passa a ver "Minhas questões".</p>
+    <form class="row" data-form="usubusca" style="margin-bottom:12px"><input type="search" name="b" value="${esc(RV.busca)}" placeholder="Nome ou e-mail" style="flex:1;max-width:420px"><button class="btn">Buscar</button>${RV.busca ? '<button type="button" class="btn ghost" data-act="usulimpa">Ver professores</button>' : ''}</form>
+    ${!RV.usu ? '<p class="mut">Carregando…</p>' : RV.usu.length ? `<table class="stack"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Publicadas</th><th></th></tr></thead><tbody>${RV.usu.map(u => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${u.perfil === 'professor' ? 'Professor' : u.perfil === 'admin' ? 'Administrador' : 'Aluno'}</td><td class="num">${u.publicadas}</td><td style="text-align:right">${u.perfil === 'admin' ? '' : u.perfil === 'professor' ? `<button type="button" class="btn sm" data-act="usuperfil" data-id="${u.id}" data-p="aluno">Remover professor</button>` : `<button type="button" class="btn sm pri" data-act="usuperfil" data-id="${u.id}" data-p="professor">Tornar professor</button>`}</td></tr>`).join('')}</tbody></table>`
+      : `<p class="mut">${RV.busca ? 'Ninguém encontrado.' : 'Nenhum professor ainda. Busque pelo nome ou e-mail.'}</p>`}</section>`;
+  main.innerHTML = `<div class="head"><div><h1>Administração</h1><p>Alunos, uso e conteúdo da plataforma.</p></div><button type="button" class="btn sm" data-act="admrecarrega">Atualizar</button></div>
+  ${revisao}
+  ${R && R.erro ? `<div class="empty">${esc(R.erro)}</div>` : R ? `<div class="kpis">${k(R.alunos.alunos, 'alunos cadastrados')}${k(R.alunos.ativos7d, 'ativos em 7 dias')}${k(R.alunos.novos7d, 'novos em 7 dias')}${k(R.alunos.assinantes, 'assinantes')}${k(R.respostas.hoje, 'respostas hoje')}${k(R.respostas.respostas, 'respostas no total')}</div>
+  <div class="kpis" style="margin-top:12px">${k(R.conteudo.questoes, 'questões')}${k(R.conteudo.decks, 'baralhos')}${k(R.conteudo.cards, 'flashcards')}${k(R.conteudo.resumos, 'resumos')}${k(R.conteudo.pilulas, 'pílulas')}</div>
+  <section class="sec card"><h2>Questões mais difíceis</h2><p class="small" style="margin:4px 0 10px">Primeira tentativa, com 5 ou mais respostas. Acerto muito baixo pode indicar gabarito errado.</p>${R.dificeis.length ? `<table class="stack"><thead><tr><th>Questão</th><th>Assunto</th><th>Respostas</th><th>Acerto</th></tr></thead><tbody>${R.dificeis.map(d => `<tr><td>${esc(d.id)}</td><td>${esc(d.assunto)}</td><td class="num">${d.n}</td><td class="num">${d.acerto}%</td></tr>`).join('')}</tbody></table>` : '<p class="mut">Ainda sem respostas suficientes.</p>'}</section>` : '<p class="mut">Carregando…</p>'}
+  <div class="grid g2 sec">
+    <form class="card grid" style="gap:12px" data-form="imp"><h2>Importar conteúdo</h2><p class="small">Vale para todos os alunos. Reimportar o mesmo id atualiza o item; pílulas enviadas substituem as atuais.</p><label class="f">Arquivo .json<input type="file" accept=".json,application/json" data-chg="impfile"></label><label class="f">Ou cole o JSON<textarea name="j" id="impj" style="min-height:160px;font-family:ui-monospace,monospace;font-size:13px"></textarea></label><button class="btn pri" ${I.importando ? 'disabled' : ''}>${I.importando ? 'Importando…' : 'Importar'}</button>${I.msg ? `<p role="status" style="white-space:pre-wrap">${esc(I.msg)}</p>` : ''}</form>
+    <div class="card"><div class="row"><h2>Formato</h2><span class="sp"></span><button type="button" class="btn sm" data-act="copiarex">Copiar exemplo</button></div>
+      <p class="small" style="margin:6px 0 10px">Disciplinas atuais: ${DISC.map(d => `<b>${esc(d.id)}</b> ${esc(d.nome)}`).join(', ')}. "correta" começa em 0 (A = 0). Disciplina nova precisa vir em "disciplinas".</p><pre>${esc(EXEMPLO)}</pre></div>
+  </div>`;
+};
+
+/* ---------- entrar / cadastro ---------- */
+const auth = $('#auth');
+function telaAuth(modoA, msg = '', tokenReset = '') {
+  document.body.classList.add('deslogado');
+  const titulo = { entrar: 'Entrar', cadastro: 'Criar conta grátis', esqueci: 'Esqueci a senha', redefinir: 'Nova senha' }[modoA];
+  const campos = {
+    entrar: `<label class="f">E-mail<input type="email" name="email" required autocomplete="email"></label><label class="f">Senha<input type="password" name="senha" required autocomplete="current-password"></label>`,
+    cadastro: `<label class="f">Nome<input type="text" name="nome" required maxlength="120" autocomplete="name"></label><label class="f">E-mail<input type="email" name="email" required autocomplete="email"></label><label class="f">Senha (mínimo 6)<input type="password" name="senha" required minlength="6" autocomplete="new-password"></label><label class="f">Objetivo<select name="objetivo"><option value="">Escolha</option>${OBJETIVOS.map(o => `<option>${o}</option>`).join('')}</select></label>`,
+    esqueci: `<p class="mut">Enviamos um link para criar uma nova senha.</p><label class="f">E-mail<input type="email" name="email" required autocomplete="email"></label>`,
+    redefinir: `<label class="f">Nova senha (mínimo 6)<input type="password" name="senha" required minlength="6" autocomplete="new-password"></label><input type="hidden" name="token" value="${esc(tokenReset)}">`
+  }[modoA];
+  const botao = { entrar: 'Entrar', cadastro: 'Criar conta', esqueci: 'Enviar link', redefinir: 'Salvar nova senha' }[modoA];
+  auth.innerHTML = `<div class="auth-marca"><a class="logo" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3C4.5 3 3 5 3 8c0 3 1.5 5 2 8 .4 2.5 1 5 2.5 5 1.6 0 1.6-5 4.5-5s2.9 5 4.5 5c1.5 0 2.1-2.5 2.5-5 .5-3 2-5 2-8 0-3-1.5-5-4-5-2 0-3 1-5 1S9 3 7 3z"/></svg><span>Esmalte</span></a>
+    <h1>Estude odontologia com método.</h1>
+    <ul><li>Questões comentadas alternativa por alternativa</li><li>Flashcards com repetição espaçada</li><li>Simulados, resumos e cronograma até a prova</li><li>Cúspide, a tutora com IA</li></ul></div>
+  <div class="auth-form"><form class="card grid" style="gap:14px" data-form="auth" data-modo="${modoA}"><h2>${titulo}</h2>${msg ? `<p role="status" class="auth-msg">${esc(msg)}</p>` : ''}${campos}<button class="btn pri" style="width:100%">${botao}</button>
+    <div class="row" style="justify-content:space-between">${modoA === 'entrar' ? '<button type="button" class="btn ghost sm" data-act="auth" data-m="cadastro">Criar conta</button><button type="button" class="btn ghost sm" data-act="auth" data-m="esqueci">Esqueci a senha</button>' : '<button type="button" class="btn ghost sm" data-act="auth" data-m="entrar">Já tenho conta</button>'}</div></form>
+    <p class="small" style="text-align:center;margin-top:12px">BMsoft · versão ${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : ''}</p></div>`;
+  auth.hidden = false;
+  const f = $('input', auth); if (f) f.focus();
+}
+async function enviarAuth(f) {
+  const modoA = f.dataset.modo, fd = Object.fromEntries(new FormData(f)), bt = $('button.pri', f);
+  bt.disabled = true;
+  try {
+    if (modoA === 'entrar') {
+      const r = await api('/login', { method: 'POST', body: fd });
+      token = r.token; try { localStorage.setItem(TOKEN_KEY, token); } catch (e) { /* ignora */ }
+      await entrarNoApp(r.aluno);
+    } else if (modoA === 'cadastro') {
+      const r = await api('/cadastro', { method: 'POST', body: fd });
+      if (r.confirmar) telaAuth('entrar', 'Conta criada. Confirme pelo link que enviamos para ' + fd.email + ' e depois entre.');
+      else { const l = await api('/login', { method: 'POST', body: { email: fd.email, senha: fd.senha } }); token = l.token; try { localStorage.setItem(TOKEN_KEY, token); } catch (e) { /* ignora */ } await entrarNoApp(l.aluno); }
+    } else if (modoA === 'esqueci') {
+      await api('/esqueci', { method: 'POST', body: fd });
+      telaAuth('entrar', 'Se o e-mail estiver cadastrado, o link para criar uma nova senha chega em instantes.');
+    } else if (modoA === 'redefinir') {
+      await api('/redefinir', { method: 'POST', body: fd });
+      location.hash = '';
+      telaAuth('entrar', 'Senha alterada. Entre com a nova senha.');
+    }
+  } catch (e) {
+    let m = $('.auth-msg', f); if (!m) { m = document.createElement('p'); m.className = 'auth-msg'; m.setAttribute('role', 'status'); $('h2', f).after(m); }
+    m.textContent = e.message; m.classList.add('erro'); bt.disabled = false;
+  }
+}
+
+/** Depois do login (ou com sessão salva): carrega conteúdo e progresso e abre o app */
+async function entrarNoApp(a) {
+  aluno = a;
+  auth.innerHTML = '<div class="auth-form"><p class="mut">Carregando seu material…</p></div>';
+  const [cont, me] = await Promise.all([api('/conteudo'), api('/me')]);
+  C = cont; DISC = C.disciplinas; aluno = me.aluno; acesso = me.acesso || acesso; iaOn = !!me.ia && acesso.liberado; ui = novoUi();
+  await carregarEstado();
+  document.body.classList.remove('deslogado');
+  auth.hidden = true; auth.innerHTML = '';
+  const h = location.hash.slice(1);
+  if (h.startsWith('entrar') || h.startsWith('redefinir')) location.hash = 'inicio';
+  rota();
+}
+
+/* ---------- ações ---------- */
+const sesQ = () => ui.q.ses;
+const ACT = {
+  tema: b => { const v = b.dataset.v; if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme; try { v ? localStorage.setItem('tema', v) : localStorage.removeItem('tema'); } catch {} render(); },
+  mais: () => { const s = $('#sheet'); s.innerHTML = `<div class="in">${navItens().filter(n => !TABS.includes(n[0])).map(([id, nome, i]) => `<a href="#${id}">${ic(i)}${nome}</a>`).join('')}<button type="button" class="sair" data-act="sair">${ic('out')}Sair</button></div>`; s.hidden = false; },
+  novas: () => { ui.q.f = { disc: '', nivel: '', dif: '', status: 'novas', busca: '' }; const l = filtra(ui.q.f); if (l.length) iniciaQ(l.map(q => q.id)); else { ui.q.f.status = ''; location.hash = 'questoes'; toast('Você já respondeu todas as questões. Refaça as erradas!'); } },
+  revisar: () => { const d = dueCards(); if (d.length) iniciaFc(shuffle(d), 'srs'); else location.hash = 'flashcards'; },
+  treinar: b => { const d = b.dataset.d; const l = QS().filter(q => q.disc === d); const ord = l.filter(q => !st.resp[q.id]).concat(l.filter(q => st.resp[q.id] && !st.resp[q.id].ok), l.filter(q => st.resp[q.id] && st.resp[q.id].ok)); ui.q.f = { disc: d, nivel: '', dif: '', status: '', busca: '' }; iniciaQ(ord.map(q => q.id)); },
+  pil: b => { pilIni = +b.dataset.i; },
+  abrirq: b => { const l = filtra(ui.q.f).map(q => q.id); iniciaQ(l, Math.max(0, l.indexOf(b.dataset.id))); },
+  qgo: () => iniciaQ(filtra(ui.q.f).map(q => q.id)),
+  qrand: () => iniciaQ(shuffle(filtra(ui.q.f).map(q => q.id))),
+  vercad: b => { ui.q.f = { disc: '', nivel: '', dif: '', status: 'cad:' + b.dataset.n, busca: '' }; render(); },
+  sairq: () => { ui.q.ses = null; render(); },
+  resp: b => responder(+b.dataset.i),
+  prox: () => { const s = sesQ(); if (s && s.i < s.ids.length - 1) { s.i++; ui.q.menu = false; render(); scrollTo(0, 0); } },
+  ant: () => { const s = sesQ(); if (s && s.i > 0) { s.i--; ui.q.menu = false; render(); scrollTo(0, 0); } },
+  fimq: () => { ui.q.ses.fim = true; render(); scrollTo(0, 0); },
+  refazer: () => iniciaQ(ui.q.ses.err.slice()),
+  qmenu: () => { ui.q.menu = !ui.q.menu; render(); },
+  iaq: b => { const q = qById(sesQ().ids[sesQ().i]); if (b.dataset.m === 'similar') return iaSimilar(q); ui.ia.ctx = ctxQuestao(q); ui.ia.discCtx = q.disc; ui.ia.msgs = []; iaEnvia(b.dataset.m === 'passo' ? 'Explique passo a passo o raciocínio para chegar ao gabarito desta questão.' : 'Explique por que cada alternativa incorreta desta questão está errada.'); },
+  simd: b => { const c = ui.sim.cfg, d = b.dataset.d; c.discs = c.discs.includes(d) ? c.discs.filter(x => x !== d) : c.discs.concat(d); render(); },
+  simn: b => { ui.sim.cfg.n = +b.dataset.n; render(); },
+  simgo: () => { const c = ui.sim.cfg; const l = shuffle(QS().filter(q => !c.discs.length || c.discs.includes(q.disc))).slice(0, c.n); if (!l.length) return; ui.sim.run = { ids: l.map(q => q.id), ans: {}, i: 0, ini: Date.now(), fim: c.tempo ? Date.now() + l.length * 120000 : null }; ui.sim.res = null; render(); scrollTo(0, 0); },
+  simresp: b => { const R = ui.sim.run; const id = R.ids[R.i]; R.ans[id] = +b.dataset.i; render(); },
+  simir: b => { ui.sim.run.i = +b.dataset.i; render(); },
+  simprox: () => { const R = ui.sim.run; if (R.i < R.ids.length - 1) { R.i++; render(); scrollTo(0, 0); } },
+  simant: () => { const R = ui.sim.run; if (R.i > 0) { R.i--; render(); scrollTo(0, 0); } },
+  simfim: () => { ui.sim.conf = true; render(); scrollTo(0, 0); },
+  simvolta: () => { ui.sim.conf = false; render(); },
+  simok: () => simFinaliza(),
+  simnovo: () => { ui.sim.res = null; render(); },
+  simerr: () => { const r = ui.sim.res; iniciaQ(r.ids.filter(id => r.ans[id] !== qById(id).correta)); },
+  estudar: b => { const d = DECKS().find(x => x.id === b.dataset.id); const cs = cardsOf(d); iniciaFc(shuffle(cs.filter(isDue)).concat(cs.filter(c => !st.srs[c.id]).slice(0, 15)), 'srs'); },
+  rapida: b => { const d = DECKS().find(x => x.id === b.dataset.id); iniciaFc(shuffle(cardsOf(d)), 'rapida'); },
+  mostrar: () => { if (ui.fc.ses) { ui.fc.ses.vista = true; render(); } },
+  nota: b => nota(+b.dataset.g),
+  fcsair: () => { ui.fc.ses = null; ui.fc.edit = null; ui.fc.conf = false; render(); },
+  novodeck: () => { ui.fc.edit = 'novo'; render(); },
+  editdeck: b => { ui.fc.edit = b.dataset.id; render(); },
+  delcard: b => { const d = st.meus.find(m => m.id === ui.fc.edit); d.cards = d.cards.filter(c => c[2] !== b.dataset.id); delete st.srs[d.id + '#' + b.dataset.id]; save(); render(); },
+  deldeck: () => { ui.fc.conf = true; render(); },
+  deldeckno: () => { ui.fc.conf = false; render(); },
+  deldeckok: () => { st.meus = st.meus.filter(m => m.id !== ui.fc.edit); ui.fc.edit = null; ui.fc.conf = false; save(); render(); },
+  abrires: b => { ui.res.open = b.dataset.id; render(); scrollTo(0, 0); },
+  fechares: () => { ui.res.open = null; render(); },
+  lido: () => { const id = ui.res.open; st.lidos = st.lidos.includes(id) ? st.lidos.filter(x => x !== id) : st.lidos.concat(id); save(); render(); },
+  resq: () => { const r = RES().find(x => x.id === ui.res.open); iniciaQ(r.questoes.filter(qById)); },
+  iares: () => { const r = RES().find(x => x.id === ui.res.open); ui.ia.ctx = 'Resumo "' + r.titulo + '": ' + (r.intro || '') + ' ' + (r.secoes || []).map(s => s.t + ': ' + (s.lista || []).join('; ') + (s.tabela ? s.tabela.linhas.map(l => l.join(' | ')).join('; ') : '') + (s.p || '')).join(' / '); ui.ia.msgs = []; location.hash = 'assistente'; },
+  pilant: () => pilMove(-1), pilprox: () => pilMove(1),
+  crdia: b => { const c = ui.cr.cfg, w = +b.dataset.w; c.dias = c.dias.includes(w) ? c.dias.filter(x => x !== w) : c.dias.concat(w); render(); },
+  crprio: b => { const c = ui.cr.cfg, d = b.dataset.d; c.prio = c.prio.includes(d) ? c.prio.filter(x => x !== d) : c.prio.concat(d); render(); },
+  crcancel: () => { ui.cr.edit = false; ui.cr.cfg = null; render(); },
+  credit: () => { ui.cr.edit = true; ui.cr.cfg = null; render(); },
+  crsem: b => { const d = +b.dataset.d; ui.cr.sem = d === 0 ? 0 : ui.cr.sem + d; render(); },
+  crdel: () => { ui.cr.conf = true; render(); }, crdelno: () => { ui.cr.conf = false; render(); },
+  crdelok: () => { st.plano = null; ui.cr.conf = false; save(); render(); },
+  fazer: b => {
+    const dia = st.plano.dias.find(x => x.d === b.dataset.dia), t = dia.t.find(x => x.i === b.dataset.t);
+    if (t.k === 'q') { const l = QS().filter(q => q.disc === t.d); const ord = l.filter(q => !st.resp[q.id]).concat(l.filter(q => st.resp[q.id] && !st.resp[q.id].ok), l.filter(q => st.resp[q.id] && st.resp[q.id].ok)).slice(0, t.n); iniciaQ(ord.map(q => q.id)); }
+    else if (t.k === 'res') { ui.res.open = t.r; location.hash = 'resumos'; }
+    else if (t.k === 'sim') { ui.sim.cfg = { discs: [], n: 20, tempo: true }; ui.sim.run = null; ui.sim.res = null; location.hash = 'simulados'; }
+    else { const d = dueCards(); if (d.length) iniciaFc(shuffle(d), 'srs'); else { location.hash = 'flashcards'; toast('Nenhum card vencido hoje. Estude um baralho novo.'); } }
+  },
+  iasug: b => iaEnvia(b.textContent),
+  ianova: () => { ui.ia = { msgs: [], busy: false, ctx: null, discCtx: '' }; render(); },
+  gqresp: b => { const m = ui.ia.msgs[+b.dataset.m]; if (m && m.ans === null) { m.ans = +b.dataset.i; render(); } },
+  gqsalva: b => { const m = ui.ia.msgs[+b.dataset.m]; if (!m || m.salva) return; st.imp.questoes.push({ id: 'ia-' + Date.now().toString(36), disc: ui.ia.discCtx || 'outros', assunto: 'Gerada pela IA', nivel: 'IA', dif: 2, enunciado: m.gq.enunciado, alts: m.gq.alternativas, correta: m.gq.correta, coment: [], explicacao: m.gq.explicacao }); m.salva = true; save(); render(); toast('Questão salva no banco (nível "IA").'); },
+  copiarex: async () => { try { await navigator.clipboard.writeText(EXEMPLO); toast('Exemplo copiado.'); } catch (e) { toast('Não foi possível copiar; selecione o texto manualmente.'); } },
+  copiarprog: async () => { try { await navigator.clipboard.writeText(JSON.stringify(st)); toast('Progresso copiado.'); } catch (e) { toast('Não foi possível copiar.'); } },
+  sair: () => { $('#sheet').hidden = true; push(); sair('Você saiu da sua conta.'); },
+  auth: b => telaAuth(b.dataset.m),
+  admrecarrega: () => { ui.imp.resumo = null; ui.rev.lista = null; render(); },
+  assatualiza: () => { ui.ass.dados = null; render(); },
+  asscancela: () => { ui.ass.conf = true; render(); },
+  asscancelano: () => { ui.ass.conf = false; render(); },
+  asscancelaok: () => {
+    api('/assinatura/cancelar', { method: 'POST' }).then(() => { toast('Assinatura cancelada. O acesso continua até o fim do período pago.'); })
+      .catch(e => toast(e.message)).finally(() => { ui.ass.conf = false; ui.ass.dados = null; render(); });
+  },
+  assina: b => {
+    const S = ui.ass, cpfEl = $('#asscpf'), cpf = cpfEl ? cpfEl.value.replace(/\D/g, '') : '';
+    if (cpfEl && cpf.length !== 11) { toast('Informe o CPF.'); cpfEl.focus(); return; }
+    // abre a aba já no clique (o navegador bloqueia janela aberta depois do await) e manda a fatura para ela
+    const aba = window.open('', '_blank');
+    S.enviando = b.dataset.p; render();
+    api('/assinatura', { method: 'POST', body: { plano: b.dataset.p, cpf } })
+      .then(r => { if (r.fatura_url && aba) aba.location = r.fatura_url; else if (aba) aba.close(); toast('Cobrança gerada. Pague a fatura para liberar o acesso.'); })
+      .catch(e => { if (aba) aba.close(); toast(e.message); })
+      .finally(() => { S.enviando = ''; S.dados = null; render(); });
+  },
+  autnova: () => { ui.aut.edit = { status: 'rascunho', disc: (DISC[0] || {}).id, assunto: '', nivel: 'Graduação', dif: 2, enunciado: '', alts: [], correta: -1, coment: [], explicacao: '' }; render(); scrollTo(0, 0); },
+  autabre: b => { const q = (ui.aut.lista || []).find(x => x.id === b.dataset.id); if (q) { ui.aut.edit = { ...q }; render(); scrollTo(0, 0); } },
+  autvolta: () => { ui.aut.edit = null; render(); },
+  autfiltro: b => { ui.aut.filtro = b.dataset.v; render(); },
+  // a confirmação troca só o trecho do botão, para não perder o que foi digitado no formulário
+  autexc: () => { $('#autexc').innerHTML = '<span class="confirm" style="display:inline-flex;padding:6px 10px"><span>Excluir esta questão?</span><button type="button" class="btn sm" style="color:var(--err)" data-act="autexcok">Excluir</button><button type="button" class="btn sm" data-act="autexcno">Cancelar</button></span>'; },
+  autexcno: () => { $('#autexc').innerHTML = '<button type="button" class="btn ghost" style="color:var(--err)" data-act="autexc">Excluir</button>'; },
+  autexcok: () => {
+    api('/prof/questoes/' + encodeURIComponent(ui.aut.edit.id), { method: 'DELETE' })
+      .then(() => { ui.aut.edit = null; ui.aut.lista = null; toast('Questão excluída.'); render(); })
+      .catch(e => toast(e.message));
+  },
+  revaprova: b => {
+    b.disabled = true;
+    api('/admin/revisao/' + encodeURIComponent(b.dataset.id), { method: 'POST', body: { acao: 'aprovar' } })
+      .then(async () => { toast('Questão publicada.'); ui.rev.lista = null; ui.imp.resumo = null; C = await api('/conteudo'); DISC = C.disciplinas; render(); })
+      .catch(e => { b.disabled = false; toast(e.message); });
+  },
+  revrecusa: b => { ui.rev.recusa = b.dataset.id; render(); const t = $('[data-form=revrecusa] textarea'); if (t) t.focus(); },
+  revcancela: () => { ui.rev.recusa = ''; render(); },
+  usulimpa: () => { ui.rev.busca = ''; ui.rev.lista = null; render(); },
+  usuperfil: b => {
+    b.disabled = true;
+    api('/admin/usuarios/' + b.dataset.id, { method: 'PATCH', body: { perfil: b.dataset.p } })
+      .then(() => { toast(b.dataset.p === 'professor' ? 'Agora é professor parceiro.' : 'Voltou a ser aluno.'); ui.rev.lista = null; render(); })
+      .catch(e => { b.disabled = false; toast(e.message); });
+  },
+  zerar: () => { ui.imp.conf = 'zerar'; render(); },
+  zerarok: () => { const imp = st.imp, meus = st.meus; st = VAZIO(); st.imp = imp; st.meus = meus; ui.imp.conf = ''; ui.imp.msg = ''; save(); render(); toast('Progresso apagado. Seus baralhos e questões salvas foram mantidos.'); },
+  cancconf: () => { ui.imp.conf = ''; render(); }
+};
+
+document.addEventListener('click', e => {
+  const sh = $('#sheet'); if (!sh.hidden && (e.target === sh || e.target.closest('#sheet a'))) sh.hidden = true;
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const f = ACT[b.dataset.act]; if (f) f(b, e);
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.f === 'busca') { ui.q.f.busca = t.value; listaQ(); }
+  if (t.id === 'asscpf') { const d = t.value.replace(/\D/g, '').slice(0, 11); t.value = d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2'); }
+  if (t.dataset.chg === 'fcbusca') { ui.fc.busca = t.value; const pos = t.selectionStart; render(); const n = $('[data-chg="fcbusca"]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
+});
+document.addEventListener('change', e => {
+  const t = e.target, c = t.dataset.chg;
+  if (t.dataset.f && t.dataset.f !== 'busca') { ui.q.f[t.dataset.f] = t.value; listaQ(); return; }
+  if (t.form && t.form.dataset.form === 'plano' && ui.cr.cfg && t.name) { ui.cr.cfg[t.name] = t.name === 'horas' ? +t.value : t.value; return; }
+  if (c === 'meta') { st.meta = +t.value; save(); render(); }
+  else if (c === 'cad') { const n = t.dataset.n, id = sesQ().ids[sesQ().i], l = st.cad[n] || (st.cad[n] = []); if (t.checked) { if (!l.includes(id)) l.push(id); } else st.cad[n] = l.filter(x => x !== id); save(); }
+  else if (c === 'simtempo') ui.sim.cfg.tempo = t.checked;
+  else if (c === 'fcdisc') { ui.fc.disc = t.value; render(); }
+  else if (c === 'resdisc') { ui.res.disc = t.value; render(); }
+  else if (c === 'task') { const f = st.plano.feitos; if (t.checked) f[t.dataset.id] = 1; else delete f[t.dataset.id]; save(); render(); }
+  else if (c === 'impfile') { const file = t.files && t.files[0]; if (file) file.text().then(x => { $('#impj').value = x; }); }
+});
+document.addEventListener('submit', e => {
+  const f = e.target, k = f.dataset.form; if (!k) return; e.preventDefault(); const fd = new FormData(f);
+  if (k === 'novocad') { const n = String(fd.get('n')).trim(); if (n && !st.cad[n]) { st.cad[n] = []; save(); render(); } }
+  else if (k === 'novodeck') { const d = { id: 'm' + Date.now().toString(36), disc: String(fd.get('disc')), nome: String(fd.get('nome')).trim(), cards: [] }; st.meus.push(d); ui.fc.edit = d.id; save(); render(); }
+  else if (k === 'novocard') { const d = st.meus.find(m => m.id === ui.fc.edit); d.cards.push([String(fd.get('f')).trim(), String(fd.get('v')).trim(), Date.now().toString(36)]); save(); render(); const a = $('[name=f]'); if (a) a.focus(); }
+  else if (k === 'plano') {
+    const c = ui.cr.cfg; c.obj = String(fd.get('obj')); c.prova = String(fd.get('prova') || ''); c.horas = +fd.get('horas');
+    if (!c.dias.length) { toast('Escolha pelo menos um dia de estudo.'); return; }
+    st.plano = gerarPlano(c); ui.cr.edit = false; ui.cr.cfg = null; ui.cr.sem = 0; save(); render(); scrollTo(0, 0);
+  }
+  else if (k === 'ia') { const t = String(fd.get('t') || ''); iaEnvia(t); }
+  else if (k === 'imp') {
+    let o; try { o = JSON.parse(String(fd.get('j') || '')); } catch (err) { ui.imp.msg = 'JSON inválido: ' + err.message; render(); return; }
+    ui.imp.importando = true; ui.imp.msg = ''; render();
+    api('/admin/importar', { method: 'POST', body: o }).then(async r => {
+      const n = r.importado;
+      ui.imp.msg = `Importado: ${n.questoes} questões, ${n.decks} baralhos (${n.cards} cards), ${n.resumos} resumos, ${n.pilulas} pílulas, ${n.disciplinas} disciplinas.` + (r.avisos.length ? '\nAvisos:\n- ' + r.avisos.join('\n- ') : '');
+      C = await api('/conteudo'); DISC = C.disciplinas; ui.imp.resumo = null;
+    }).catch(err => { ui.imp.msg = 'Erro: ' + err.message; }).finally(() => { ui.imp.importando = false; render(); });
+  }
+  else if (k === 'autq') {
+    const A = ui.aut, enviar = e.submitter && e.submitter.value === 'enviar';
+    const body = { disc: fd.get('disc'), assunto: fd.get('assunto'), nivel: fd.get('nivel'), dif: +fd.get('dif'), enunciado: fd.get('enunciado'), explicacao: fd.get('explicacao'),
+      alts: [0, 1, 2, 3, 4].map(i => String(fd.get('alt' + i) || '')), coment: [0, 1, 2, 3, 4].map(i => String(fd.get('com' + i) || '')), correta: +fd.get('correta'), enviar };
+    A.salvando = true; $$('button[name=acao]', f).forEach(x => { x.disabled = true; });
+    const id = A.edit.id;
+    api('/prof/questoes' + (id ? '/' + encodeURIComponent(id) : ''), { method: id ? 'PUT' : 'POST', body })
+      .then(() => { A.edit = null; A.lista = null; toast(enviar ? 'Questão enviada para revisão.' : 'Rascunho salvo.'); render(); scrollTo(0, 0); })
+      .catch(err => { toast(err.message); $$('button[name=acao]', f).forEach(x => { x.disabled = false; }); })
+      .finally(() => { A.salvando = false; });
+  }
+  else if (k === 'revrecusa') {
+    api('/admin/revisao/' + encodeURIComponent(f.dataset.id), { method: 'POST', body: { acao: 'recusar', motivo: fd.get('motivo') } })
+      .then(() => { toast('Questão devolvida ao professor.'); ui.rev.recusa = ''; ui.rev.lista = null; render(); })
+      .catch(err => toast(err.message));
+  }
+  else if (k === 'usubusca') { ui.rev.busca = String(fd.get('b') || '').trim(); ui.rev.lista = null; render(); }
+  else if (k === 'auth') enviarAuth(f);
+  else if (k === 'perfil') {
+    api('/me', { method: 'PATCH', body: { nome: fd.get('nome'), objetivo: fd.get('objetivo') } }).then(r => { aluno = r.aluno; ui.imp.msgPerfil = 'Dados salvos.'; }).catch(err => { ui.imp.msgPerfil = err.message; }).finally(render);
+  }
+  else if (k === 'senha') {
+    api('/senha', { method: 'POST', body: { atual: fd.get('atual'), nova: fd.get('nova') } }).then(() => { ui.imp.msgSenha = 'Senha alterada.'; }).catch(err => { ui.imp.msgSenha = err.message; }).finally(render);
+  }
+});
+document.addEventListener('keydown', e => {
+  const t = e.target, k = e.key;
+  if (t.id === 'iain' && k === 'Enter' && !e.shiftKey) { e.preventDefault(); iaEnvia(t.value); return; }
+  if (k === 'Escape') { $('#sheet').hidden = true; if (ui.q.menu) { ui.q.menu = false; render(); } return; }
+  if (t.matches('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (t.tagName === 'BUTTON' && (k === 'Enter' || k === ' ')) return;
+  const lk = k.toLowerCase(), li = 'abcde'.indexOf(lk) >= 0 ? 'abcde'.indexOf(lk) : '12345'.indexOf(lk);
+  if (cur === 'questoes' && sesQ() && !sesQ().fim) {
+    if (li >= 0 && k.length === 1) { e.preventDefault(); responder(li); }
+    else if (k === 'ArrowRight' || k === 'Enter') ACT.prox(); else if (k === 'ArrowLeft') ACT.ant();
+  } else if (cur === 'simulados' && ui.sim.run) {
+    const R = ui.sim.run, q = qById(R.ids[R.i]);
+    if (li >= 0 && k.length === 1 && li < q.alts.length) { R.ans[q.id] = li; render(); }
+    else if (k === 'ArrowRight') ACT.simprox(); else if (k === 'ArrowLeft') ACT.simant();
+  } else if (cur === 'flashcards' && ui.fc.ses && ui.fc.ses.fila.length) {
+    if (k === ' ' && !ui.fc.ses.vista) { e.preventDefault(); ACT.mostrar(); }
+    else if (ui.fc.ses.vista) { const g = ui.fc.ses.modo === 'srs' ? [1, 3, 4, 5]['1234'.indexOf(k)] : [1, 5]['12'.indexOf(k)]; if (g) nota(g); }
+  } else if (cur === 'pilulas') { if (k === 'ArrowRight') { e.preventDefault(); pilMove(1); } else if (k === 'ArrowLeft') { e.preventDefault(); pilMove(-1); } }
+});
+
+function rota() {
+  const h = location.hash.slice(1);
+  if (h.startsWith('redefinir-')) { telaAuth('redefinir', '', h.slice(10)); return; }
+  if (!aluno) return;
+  cur = V[h] ? h : 'inicio';
+  $('#sheet').hidden = true;
+  if (pilObs && cur !== 'pilulas') { pilObs.disconnect(); pilObs = null; }
+  render(); scrollTo(0, 0);
+}
+window.addEventListener('hashchange', rota);
+tick = setInterval(() => {
+  const R = ui.sim.run; if (!R || !R.fim) return;
+  const left = R.fim - Date.now();
+  if (left <= 0) { toast('Tempo esgotado. Simulado finalizado.'); simFinaliza(); return; }
+  const el = $('#tmr'); if (el) { el.textContent = mmss(left); el.classList.toggle('low', left < 60000); }
+}, 1000);
+
+// Início: link de redefinição, sessão salva ou tela de entrar
+(async () => {
+  const h = location.hash.slice(1);
+  if (h.startsWith('redefinir-')) { telaAuth('redefinir', '', h.slice(10)); return; }
+  const aviso = h === 'entrar-confirmado' ? 'E-mail confirmado. Entre para começar.' : h === 'entrar-link-invalido' ? 'Link de confirmação inválido ou já usado.' : '';
+  if (token && !aviso) {
+    try { const me = await api('/me'); await entrarNoApp(me.aluno); return; }
+    catch (e) { if (e.status !== 401) { telaAuth('entrar', e.message); return; } }
+  }
+  telaAuth('entrar', aviso);
+})();
+}

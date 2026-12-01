@@ -1,0 +1,207 @@
+import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
+import type { Express, NextFunction, Request, Response } from 'express';
+import { pool } from './db.js';
+import { emailConfigurado, enviarEmail } from './email.js';
+
+// ==========================================================
+// Sessão: token "alunoId.expiracao.assinatura" (HMAC-SHA256)
+// ==========================================================
+const SEGREDO =
+  process.env.SESSION_SECRET ||
+  (console.warn('SESSION_SECRET não definido: as sessões expiram a cada reinício do servidor.'),
+  crypto.randomBytes(32).toString('hex'));
+const VALIDADE_MS = 30 * 24 * 60 * 60 * 1000;
+
+const assinar = (dados: string) => crypto.createHmac('sha256', SEGREDO).update(dados).digest('base64url');
+
+export function emitirToken(alunoId: number): string {
+  const dados = `${alunoId}.${Date.now() + VALIDADE_MS}`;
+  return `${dados}.${assinar(dados)}`;
+}
+
+function lerToken(token: string): number | null {
+  const [id, exp, assinatura] = String(token || '').split('.');
+  if (!id || !exp || !assinatura) return null;
+  const esperada = assinar(`${id}.${exp}`);
+  if (esperada.length !== assinatura.length || !crypto.timingSafeEqual(Buffer.from(esperada), Buffer.from(assinatura))) return null;
+  if (Number(exp) < Date.now()) return null;
+  return Number(id);
+}
+
+/** E-mails que entram como administrador (ADMIN_EMAILS no .env, separados por vírgula) */
+const ADMINS = String(process.env.ADMIN_EMAILS || '')
+  .split(/[;,\s]+/)
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean);
+
+export const ehAdmin = (a: any) => a?.perfil === 'admin' || ADMINS.includes(String(a?.email || '').toLowerCase());
+
+/** Professor parceiro (cadastra questões); o administrador também pode */
+export const ehProfessor = (a: any) => a?.perfil === 'professor' || ehAdmin(a);
+
+export const alunoPublico = (a: any) => ({
+  id: String(a.id),
+  nome: a.nome,
+  email: a.email,
+  objetivo: a.objetivo || null,
+  admin: ehAdmin(a),
+  professor: ehProfessor(a),
+});
+
+const emailValido = (e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length <= 180;
+const novoToken = () => crypto.randomBytes(24).toString('hex');
+
+/** Endereço público do app para os links dos e-mails (APP_URL ou o host da requisição) */
+function baseUrl(req: Request): string {
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/+$/, '');
+  const proto = String(req.header('x-forwarded-proto') || req.protocol || 'https').split(',')[0];
+  return `${proto}://${req.get('host')}`;
+}
+
+const MOLDURA = (titulo: string, corpo: string, link: string, botao: string) => `
+<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#10282b">
+  <h2 style="color:#0b4a50">${titulo}</h2>
+  <p>${corpo}</p>
+  <p style="margin:28px 0"><a href="${link}" style="background:#0b4a50;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none">${botao}</a></p>
+  <p style="font-size:12px;color:#5b6f70">Se o botão não abrir, copie este endereço: ${link}</p>
+  <p style="font-size:12px;color:#5b6f70">Esmalte · BMsoft</p>
+</div>`;
+
+async function mandar(para: string, assunto: string, html: string, link: string) {
+  if (!emailConfigurado()) {
+    // Desenvolvimento sem SMTP: o link sai no console
+    console.log(`[e-mail não configurado] ${assunto} → ${para}: ${link}`);
+    return;
+  }
+  await enviarEmail({ para, assunto, html, nomeRemetente: 'Esmalte' });
+}
+
+/** Rotas públicas de conta: cadastro, confirmação, login, esqueci a senha, redefinir */
+export function registrarRotasConta(app: Express) {
+  app.post('/api/cadastro', async (req: Request, res: Response) => {
+    try {
+      const nome = String(req.body?.nome || '').trim().slice(0, 120);
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      const senha = typeof req.body?.senha === 'string' ? req.body.senha : '';
+      const objetivo = String(req.body?.objetivo || '').slice(0, 40) || null;
+      if (nome.length < 2) return res.status(400).json({ error: 'Informe seu nome.' });
+      if (!emailValido(email)) return res.status(400).json({ error: 'E-mail inválido.' });
+      if (senha.length < 6) return res.status(400).json({ error: 'A senha precisa ter pelo menos 6 caracteres.' });
+
+      const [existe] = await pool.query<any[]>('SELECT id, email_confirmado FROM alunos WHERE email = ?', [email]);
+      if (existe.length) {
+        return res.status(409).json({ error: existe[0].email_confirmado ? 'Já existe uma conta com este e-mail. Entre ou use "Esqueci a senha".' : 'Este e-mail já foi cadastrado e aguarda confirmação. Veja sua caixa de entrada.' });
+      }
+      // Sem SMTP (desenvolvimento) a conta já nasce confirmada, senão ninguém conseguiria entrar
+      const precisaConfirmar = emailConfigurado() || process.env.EXIGIR_CONFIRMACAO === 'true';
+      const token = precisaConfirmar ? novoToken() : null;
+      await pool.query(
+        'INSERT INTO alunos (nome, email, senha_hash, objetivo, email_confirmado, token_confirmacao, perfil) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [nome, email, bcrypt.hashSync(senha, 10), objetivo, precisaConfirmar ? 0 : 1, token, ADMINS.includes(email) ? 'admin' : 'aluno'],
+      );
+      if (precisaConfirmar) {
+        const link = `${baseUrl(req)}/api/confirmar?token=${token}`;
+        await mandar(email, 'Confirme seu cadastro no Esmalte', MOLDURA(`Olá, ${nome.split(' ')[0]}!`, 'Falta só confirmar seu e-mail para começar a estudar.', link, 'Confirmar e-mail'), link);
+        return res.json({ ok: true, confirmar: true });
+      }
+      res.json({ ok: true, confirmar: false });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/confirmar', async (req: Request, res: Response) => {
+    const token = String(req.query.token || '');
+    try {
+      const [r] = await pool.query<any>('UPDATE alunos SET email_confirmado = 1, token_confirmacao = NULL WHERE token_confirmacao = ? AND token_confirmacao IS NOT NULL', [token]);
+      res.redirect(r.affectedRows ? '/#entrar-confirmado' : '/#entrar-link-invalido');
+    } catch {
+      res.redirect('/#entrar-link-invalido');
+    }
+  });
+
+  app.post('/api/login', async (req: Request, res: Response) => {
+    try {
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      const senha = typeof req.body?.senha === 'string' ? req.body.senha : '';
+      const [rows] = await pool.query<any[]>('SELECT * FROM alunos WHERE email = ? LIMIT 1', [email]);
+      const a = rows[0];
+      if (!a || !bcrypt.compareSync(senha, a.senha_hash)) return res.status(401).json({ error: 'E-mail ou senha incorretos.' });
+      if (!a.ativo) return res.status(401).json({ error: 'Conta desativada. Fale com o suporte.' });
+      if (!a.email_confirmado) return res.status(401).json({ error: 'Confirme o cadastro pelo link que enviamos ao seu e-mail.' });
+      await pool.query('UPDATE alunos SET ultimo_acesso = NOW() WHERE id = ?', [a.id]);
+      res.json({ token: emitirToken(a.id), aluno: alunoPublico(a) });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/esqueci', async (req: Request, res: Response) => {
+    try {
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      const [rows] = await pool.query<any[]>('SELECT id, nome FROM alunos WHERE email = ? AND ativo = 1', [email]);
+      if (rows.length) {
+        const token = novoToken();
+        await pool.query('UPDATE alunos SET token_reset = ?, token_reset_expira = DATE_ADD(NOW(), INTERVAL 2 HOUR) WHERE id = ?', [token, rows[0].id]);
+        const link = `${baseUrl(req)}/#redefinir-${token}`;
+        await mandar(email, 'Redefinir sua senha do Esmalte', MOLDURA('Redefinir senha', 'Recebemos um pedido para trocar sua senha. O link vale por 2 horas.', link, 'Criar nova senha'), link);
+      }
+      // Mesma resposta exista ou não a conta (não revela quem está cadastrado)
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/redefinir', async (req: Request, res: Response) => {
+    try {
+      const token = String(req.body?.token || '');
+      const senha = typeof req.body?.senha === 'string' ? req.body.senha : '';
+      if (senha.length < 6) return res.status(400).json({ error: 'A senha precisa ter pelo menos 6 caracteres.' });
+      const [r] = await pool.query<any>(
+        'UPDATE alunos SET senha_hash = ?, token_reset = NULL, token_reset_expira = NULL, email_confirmado = 1 WHERE token_reset = ? AND token_reset IS NOT NULL AND token_reset_expira > NOW()',
+        [bcrypt.hashSync(senha, 10), token],
+      );
+      if (!r.affectedRows) return res.status(400).json({ error: 'Link inválido ou expirado. Peça outro em "Esqueci a senha".' });
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+}
+
+/** Daqui para baixo, toda rota /api exige um token válido; o aluno é relido a cada requisição */
+export async function exigirAluno(req: Request, res: Response, next: NextFunction) {
+  const id = lerToken(String(req.header('authorization') || '').replace(/^Bearer\s+/i, ''));
+  if (!id) return res.status(401).json({ error: 'Sessão expirada. Entre novamente.' });
+  try {
+    const [rows] = await pool.query<any[]>('SELECT id, nome, email, perfil, objetivo, ativo FROM alunos WHERE id = ?', [id]);
+    if (!rows.length || !rows[0].ativo) return res.status(401).json({ error: 'Conta desativada ou inexistente. Entre novamente.' });
+    res.locals.aluno = rows[0];
+    next();
+  } catch (err: any) {
+    res.status(503).json({ error: `Banco indisponível (${err.code || err.message}).` });
+  }
+}
+
+export function exigirAdmin(_req: Request, res: Response, next: NextFunction) {
+  if (!ehAdmin(res.locals.aluno)) return res.status(403).json({ error: 'Apenas administradores.' });
+  next();
+}
+
+export function exigirProfessor(_req: Request, res: Response, next: NextFunction) {
+  if (!ehProfessor(res.locals.aluno)) return res.status(403).json({ error: 'Apenas professores parceiros.' });
+  next();
+}
+
+/** Troca de senha com a sessão aberta */
+export async function trocarSenha(req: Request, res: Response) {
+  const atual = typeof req.body?.atual === 'string' ? req.body.atual : '';
+  const nova = typeof req.body?.nova === 'string' ? req.body.nova : '';
+  if (nova.length < 6) return res.status(400).json({ error: 'A nova senha precisa ter pelo menos 6 caracteres.' });
+  const [rows] = await pool.query<any[]>('SELECT senha_hash FROM alunos WHERE id = ?', [res.locals.aluno.id]);
+  if (!rows.length || !bcrypt.compareSync(atual, rows[0].senha_hash)) return res.status(400).json({ error: 'Senha atual incorreta.' });
+  await pool.query('UPDATE alunos SET senha_hash = ? WHERE id = ?', [bcrypt.hashSync(nova, 10), res.locals.aluno.id]);
+  res.json({ ok: true });
+}
