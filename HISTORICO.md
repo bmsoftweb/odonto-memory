@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.1.4 — 01/12/2026
+- Fonte das questões: origem (Questão Esmalte, professor, concurso, residência, vestibular, ENADE), banca, instituição, ano, cargo, número na prova e "adaptada" (`sql/004_fonte_questoes.sql`). A questão mostra a fonte abaixo do enunciado ("VUNESP · 2025 · Prefeitura de Itatiba-SP · …"), a lista mostra banca e ano, e o banco de questões ganhou filtros de Origem, Banca e Ano; a busca também procura na fonte.
+- Importação de conteúdo grava o bloco `fonte` de cada questão; questões de professores ficam com origem "professor".
+- Cúspide: caixa de mensagem com botão de enviar (ícone) e campo que cresce com o texto.
+
 ## 0.1.3 — 01/12/2026
 - Tela "Usuários" (antes "Alunos"): corrigido o clique em "usuários cadastrados" que não abria a tela; novo filtro por perfil (Todos, Administrador, Alunos, Professores).
 - Campos de seleção com chevron fino e folga da borda no lugar da seta nativa.

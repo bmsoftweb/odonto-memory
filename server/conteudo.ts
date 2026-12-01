@@ -57,6 +57,10 @@ async function conteudoCompleto() {
       correta: Number(q.correta),
       coment: lerJson<string[]>(q.comentarios, []),
       explicacao: q.explicacao || '',
+      origem: q.origem,
+      ...(q.banca || q.instituicao
+        ? { fonte: { banca: q.banca || '', instituicao: q.instituicao || '', ano: q.ano || null, cargo: q.cargo || '', adaptada: !!q.adaptada } }
+        : {}),
       ...(q.autor_nome ? { autor: q.autor_nome } : {}),
     })),
     decks: ds.map((d) => ({ id: d.id, disc: d.disciplina_id, nome: d.nome, cards: cardsPorDeck.get(d.id) || [] })),
@@ -78,6 +82,7 @@ async function conteudoCompleto() {
 
 const S = (v: unknown, max: number, padrao = '') => String(v ?? padrao).slice(0, max);
 const listaTexto = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)) : []);
+const ORIGENS = ['autoral', 'professor', 'concurso', 'residencia', 'vestibular', 'enade'];
 
 /**
  * Importa conteúdo no formato do front ({disciplinas, questoes, decks, resumos, pilulas}).
@@ -118,14 +123,23 @@ export async function importarConteudo(o: any) {
         continue;
       }
       if (!discOk(q.disc, onde)) continue;
+      const f = q.fonte && typeof q.fonte === 'object' ? q.fonte : {};
+      const origem = ORIGENS.includes(f.origem) ? f.origem : 'autoral';
+      if (f.origem && origem !== f.origem) avisos.push(`${onde}: origem "${f.origem}" inválida, gravada como "autoral".`);
+      const txtOuNulo = (v: unknown, max: number) => (v ? S(v, max) : null);
+      const int = (v: unknown) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : null);
       await conn.query(
-        `INSERT INTO questoes (id, disciplina_id, assunto, nivel, dificuldade, enunciado, alternativas, correta, comentarios, explicacao, ativo)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO questoes (id, disciplina_id, assunto, nivel, dificuldade, enunciado, alternativas, correta, comentarios, explicacao,
+           origem, banca, instituicao, ano, cargo, numero_questao, adaptada, ativo)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE disciplina_id = VALUES(disciplina_id), assunto = VALUES(assunto), nivel = VALUES(nivel), dificuldade = VALUES(dificuldade),
            enunciado = VALUES(enunciado), alternativas = VALUES(alternativas), correta = VALUES(correta), comentarios = VALUES(comentarios),
-           explicacao = VALUES(explicacao), ativo = VALUES(ativo)`,
+           explicacao = VALUES(explicacao), origem = VALUES(origem), banca = VALUES(banca), instituicao = VALUES(instituicao), ano = VALUES(ano),
+           cargo = VALUES(cargo), numero_questao = VALUES(numero_questao), adaptada = VALUES(adaptada), ativo = VALUES(ativo)`,
         [S(q.id, 40), q.disc, S(q.assunto, 120, 'Geral'), S(q.nivel, 30, 'Graduação'), [1, 2, 3].includes(q.dif) ? q.dif : 2, q.enunciado,
-          JSON.stringify(alts), q.correta, JSON.stringify(listaTexto(q.coment)), S(q.explicacao, 5000), q.ativo === false ? 0 : 1],
+          JSON.stringify(alts), q.correta, JSON.stringify(listaTexto(q.coment)), S(q.explicacao, 5000),
+          origem, txtOuNulo(f.banca, 60), txtOuNulo(f.instituicao, 120), int(f.ano), txtOuNulo(f.cargo, 120), int(f.numero), f.adaptada ? 1 : 0,
+          q.ativo === false ? 0 : 1],
       );
       n.questoes++;
     }

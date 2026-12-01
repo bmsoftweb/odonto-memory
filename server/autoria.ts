@@ -79,8 +79,8 @@ export function registrarRotasAutoria(app: Express) {
     const enviar = req.body?.enviar === true;
     const id = `p${res.locals.aluno.id}-${Date.now().toString(36)}`;
     await pool.query(
-      `INSERT INTO questoes (id, disciplina_id, assunto, nivel, dificuldade, enunciado, alternativas, correta, comentarios, explicacao, autor_id, status, enviado_em)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${enviar ? 'NOW()' : 'NULL'})`,
+      `INSERT INTO questoes (id, disciplina_id, assunto, nivel, dificuldade, enunciado, alternativas, correta, comentarios, explicacao, origem, autor_id, status, enviado_em)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'professor', ?, ?, ${enviar ? 'NOW()' : 'NULL'})`,
       [id, q.disc, q.assunto, q.nivel, q.dif, q.enunciado, JSON.stringify(q.alts), q.correta, JSON.stringify(q.coment), q.explicacao,
         res.locals.aluno.id, enviar ? 'em_revisao' : 'rascunho'],
     );

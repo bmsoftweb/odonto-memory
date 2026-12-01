@@ -36,7 +36,8 @@ const ICON = {
   next: '<path d="M9 18l6-6-6-6"/>',
   card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
   pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
-  out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'
+  out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  send: '<path d="M12 19V5M5 12l7-7 7 7"/>'
 };
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 
@@ -241,32 +242,44 @@ function filtra(f) {
     if (f.disc && q.disc !== f.disc) return false;
     if (f.nivel && q.nivel !== f.nivel) return false;
     if (f.dif && String(q.dif) !== f.dif) return false;
+    if (f.origem && (q.origem || 'autoral') !== f.origem) return false;
+    if (f.banca && (q.fonte || {}).banca !== f.banca) return false;
+    if (f.ano && String((q.fonte || {}).ano) !== f.ano) return false;
     const r = st.resp[q.id];
     if (f.status === 'novas' && r) return false;
     if (f.status === 'erradas' && !(r && !r.ok)) return false;
     if (f.status === 'acertadas' && !(r && r.ok)) return false;
     if (f.status && f.status.startsWith('cad:') && !(st.cad[f.status.slice(4)] || []).includes(q.id)) return false;
-    if (b && !(q.enunciado + ' ' + q.assunto + ' ' + disc(q.disc).nome).toLowerCase().includes(b)) return false;
+    if (b && !(q.enunciado + ' ' + q.assunto + ' ' + disc(q.disc).nome + ' ' + fonteTxt(q)).toLowerCase().includes(b)) return false;
     return true;
   });
 }
+const ORIGENS_Q = { autoral: 'Questão Esmalte', professor: 'Professor', concurso: 'Concurso', residencia: 'Residência', vestibular: 'Vestibular', enade: 'ENADE' };
+/** "VUNESP · 2025 · Prefeitura de Itatiba-SP · Dentista" (ou "Adaptada de ...") */
+const fonteTxt = q => { const f = q.fonte; if (!f) return ''; const s = [f.banca, f.ano, f.instituicao, f.cargo].filter(Boolean).join(' · '); return s && (f.adaptada ? 'Adaptada de ' + s : s); };
+const opcoes = (lista, sel) => [...new Set(lista.filter(Boolean).map(String))].sort().map(v => `<option ${sel === v ? 'selected' : ''}>${esc(v)}</option>`).join('');
 const stTag = q => { const r = st.resp[q.id]; return !r ? '<span class="st new">Nova</span>' : r.ok ? '<span class="st ok">Acertou</span>' : '<span class="st err">Errou</span>'; };
 const DIFS = { 1: 'Fácil', 2: 'Média', 3: 'Difícil' };
 function listaQ() {
   const l = filtra(ui.q.f);
   $('#qcount').textContent = l.length + (l.length === 1 ? ' questão' : ' questões');
   $('#qgo').disabled = $('#qrand').disabled = !l.length;
-  $('#qres').innerHTML = l.length ? l.map(q => `<button type="button" class="qrow" data-act="abrirq" data-id="${esc(q.id)}"><i class="dot" style="background:${disc(q.disc).cor}"></i><span><span class="t">${esc(q.enunciado)}</span><span class="small">${esc(disc(q.disc).nome)} · ${esc(q.assunto)} · ${esc(q.nivel)}</span></span>${stTag(q)}</button>`).join('') : '<div class="empty">Nenhuma questão com esses filtros.</div>';
+  $('#qres').innerHTML = l.length ? l.map(q => `<button type="button" class="qrow" data-act="abrirq" data-id="${esc(q.id)}"><i class="dot" style="background:${disc(q.disc).cor}"></i><span><span class="t">${esc(q.enunciado)}</span><span class="small">${esc(disc(q.disc).nome)} · ${esc(q.assunto)} · ${esc(q.nivel)}${q.fonte && q.fonte.banca ? ` · ${esc(q.fonte.banca)}${q.fonte.ano ? ' ' + q.fonte.ano : ''}` : ''}</span></span>${stTag(q)}</button>`).join('') : '<div class="empty">Nenhuma questão com esses filtros.</div>';
 }
 V.questoes = () => {
   if (ui.q.ses) return ui.q.ses.fim ? fimSessao() : solver();
   const f = ui.q.f, niveis = [...new Set(QS().map(q => q.nivel))];
+  const origens = [...new Set(QS().map(q => q.origem || 'autoral'))], fontes = QS().map(q => q.fonte || {});
+  const bancas = opcoes(fontes.map(x => x.banca), f.banca), anos = opcoes(fontes.map(x => x.ano), f.ano);
   const cads = Object.keys(st.cad);
   main.innerHTML = `
   <div class="head"><div><h1>Banco de questões</h1><p>Questões comentadas alternativa por alternativa. Filtre, resolva e salve em cadernos.</p></div></div>
   <div class="filters">
     <label class="f">Disciplina<select data-f="disc"><option value="">Todas</option>${DISC.map(d => `<option value="${d.id}" ${f.disc === d.id ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label>
     <label class="f">Nível<select data-f="nivel"><option value="">Todos</option>${niveis.map(n => `<option ${f.nivel === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+    ${origens.length > 1 ? `<label class="f">Origem<select data-f="origem"><option value="">Todas</option>${origens.map(o => `<option value="${o}" ${f.origem === o ? 'selected' : ''}>${esc(ORIGENS_Q[o] || o)}</option>`).join('')}</select></label>` : ''}
+    ${bancas ? `<label class="f">Banca<select data-f="banca"><option value="">Todas</option>${bancas}</select></label>` : ''}
+    ${anos ? `<label class="f">Ano<select data-f="ano"><option value="">Todos</option>${anos}</select></label>` : ''}
     <label class="f">Dificuldade<select data-f="dif"><option value="">Todas</option>${[1, 2, 3].map(n => `<option value="${n}" ${f.dif === String(n) ? 'selected' : ''}>${DIFS[n]}</option>`).join('')}</select></label>
     <label class="f">Status<select data-f="status"><option value="">Todas</option><option value="novas" ${f.status === 'novas' ? 'selected' : ''}>Não respondidas</option><option value="erradas" ${f.status === 'erradas' ? 'selected' : ''}>Errei</option><option value="acertadas" ${f.status === 'acertadas' ? 'selected' : ''}>Acertei</option>${cads.map(c => `<option value="cad:${esc(c)}" ${f.status === 'cad:' + c ? 'selected' : ''}>Caderno: ${esc(c)}</option>`).join('')}</select></label>
     <label class="f">Buscar<input type="search" data-f="busca" value="${esc(f.busca)}" placeholder="Palavra no enunciado"></label>
@@ -295,7 +308,7 @@ function solver() {
   </div>
   <div class="row"><span class="tag"><i class="dot" style="background:${d.cor}"></i>${esc(d.nome)}</span><span class="tag">· ${esc(q.assunto)}</span><span class="tag">· ${esc(q.nivel)}</span><span class="tag">· ${DIFS[q.dif] || ''}</span>${done ? (ans === q.correta ? '<span class="st ok">Correto</span>' : '<span class="st err">Errado</span>') : ''}</div>
   <p class="enun">${fmt(q.enunciado)}</p>
-  ${q.autor ? `<p class="small autor">${ic('pen')}Questão elaborada por ${esc(q.autor)}</p>` : ''}
+  ${q.autor ? `<p class="small autor">${ic('pen')}Questão elaborada por ${esc(q.autor)}</p>` : fonteTxt(q) ? `<p class="small autor">${ic('book')}${esc(fonteTxt(q))}</p>` : ''}
   <div class="alts">${q.alts.map((t, i) => {
     const cls = done ? (i === q.correta ? 'ok' : i === ans ? 'err' : '') : '';
     return `<button type="button" class="alt ${cls}" data-act="resp" data-i="${i}" ${done ? 'disabled' : ''}><span class="l">${L[i]}</span><span>${fmt(t)}${done ? `${dist ? `<span class="pc"><span class="bar"><i style="width:${dist[i]}%"></i></span>${dist[i]}%</span>` : ''}${q.coment && q.coment[i] ? `<span class="cm" style="display:block">${fmt(q.coment[i])}</span>` : ''}` : ''}</span></button>`;
@@ -550,7 +563,7 @@ V.assistente = () => {
   <div class="chat">${A.ctx ? `<div class="expl small"><b>Contexto:</b> ${esc(A.ctx.slice(0, 220))}${A.ctx.length > 220 ? '…' : ''}</div>` : ''}
     <div class="msgs" id="msgs">${A.msgs.map((m, k) => m.gq ? genqHTML(m, k) : `<div class="msg ${m.r} ${m.wait ? 'wait' : ''}">${esc(m.t || (m.wait ? 'Pensando…' : ''))}</div>`).join('')}</div>
     ${A.msgs.length ? '' : `<div class="row">${sug.map(s => `<button type="button" class="chip" data-act="iasug">${esc(s)}</button>`).join('')}</div>`}
-    <form class="compose" data-form="ia"><textarea name="t" id="iain" placeholder="Escreva sua dúvida" maxlength="4000" ${A.busy ? 'disabled' : ''}></textarea><button class="btn pri" ${A.busy ? 'disabled' : ''}>Enviar</button></form>
+    <form class="compose" data-form="ia"><div class="caixa"><textarea name="t" id="iain" rows="1" placeholder="Escreva sua dúvida (Enter envia, Shift+Enter quebra a linha)" maxlength="4000" ${A.busy ? 'disabled' : ''}></textarea><button class="enviar" title="Enviar" aria-label="Enviar" ${A.busy ? 'disabled' : ''}>${ic('send')}</button></div></form>
   </div>`;
   const ms = $('#msgs'); if (ms && ms.lastElementChild) ms.lastElementChild.scrollIntoView({ block: 'nearest' });
 };
@@ -1010,7 +1023,11 @@ Object.assign(ACT, {
 });
 document.addEventListener('dblclick', e => { const tr = e.target.closest('.grade tr[data-id]'); if (tr && !e.target.closest('.acoes')) ACT.aluedit(tr); });
 document.addEventListener('focusin', e => { if (e.target.matches('[data-form=alu] input:not([type=checkbox]), .alubar input')) e.target.select(); });
-document.addEventListener('input', e => { if (e.target.id === 'alucpf') e.target.value = cpfFmt(e.target.value); });
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'alucpf') t.value = cpfFmt(t.value);
+  if (t.id === 'iain') { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; }
+});
 document.addEventListener('change', e => {
   const c = e.target.dataset.chg, U = ui.alu;
   if (c === 'alusit') { U.sit = e.target.value; U.pagina = 1; carregaAlu(); }
