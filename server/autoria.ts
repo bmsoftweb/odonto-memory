@@ -121,12 +121,16 @@ export function registrarRotasAutoria(app: Express) {
   }));
 
   // ---------- administrador: revisão ----------
-  app.get('/api/admin/revisao', exigirAdmin, h(async (_req, res) => {
+  app.get('/api/admin/revisao', exigirAdmin, h(async (req, res) => {
+    const por = [20, 50, 100].includes(Number(req.query.por)) ? Number(req.query.por) : 20;
+    const pagina = Math.max(1, Math.floor(Number(req.query.pagina) || 1));
+    const [[t]] = await pool.query<any[]>(`SELECT COUNT(*) AS n FROM questoes WHERE status = 'em_revisao'`);
     const [rows] = await pool.query<any[]>(
       `SELECT q.*, a.nome AS autor_nome, a.email AS autor_email FROM questoes q LEFT JOIN alunos a ON a.id = q.autor_id
-        WHERE q.status = 'em_revisao' ORDER BY q.enviado_em`,
+        WHERE q.status = 'em_revisao' ORDER BY q.enviado_em, q.id LIMIT ? OFFSET ?`,
+      [por, (pagina - 1) * por],
     );
-    res.json({ questoes: rows.map(paraFront) });
+    res.json({ total: Number(t.n), pagina, por, questoes: rows.map(paraFront) });
   }));
 
   app.post('/api/admin/revisao/:id', exigirAdmin, h(async (req, res) => {

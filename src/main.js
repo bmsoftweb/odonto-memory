@@ -173,7 +173,7 @@ const novoUi = () => ({
   ia: { msgs: [], busy: false, ctx: null, discCtx: '' },
   imp: { msg: '', conf: '', resumo: null, carregando: false, importando: false, msgPerfil: '', msgSenha: '' },
   aut: { lista: null, carregando: false, filtro: '', edit: null, conf: false, salvando: false },
-  rev: { lista: null, carregando: false, abre: '', recusa: '', usu: null, busca: '', aba: 'geral' },
+  rev: { lista: null, total: 0, pagina: 1, por: 20, carregando: false, abre: '', recusa: '', usu: null, busca: '', aba: 'geral' },
   ass: { dados: null, carregando: false, conf: false, enviando: '' },
   alu: { dados: null, carregando: false, busca: '', sit: 'ativos', perfil: '', por: 20, pagina: 1, sel: '', edit: null, conf: '' }
 });
@@ -730,8 +730,12 @@ function editorQ() {
 /* ---------- administração ---------- */
 function carregaRev() {
   const RV = ui.rev; RV.carregando = true;
-  Promise.all([api('/admin/revisao'), api('/admin/usuarios' + (RV.busca ? '?busca=' + encodeURIComponent(RV.busca) : ''))])
-    .then(([r, u]) => { RV.lista = r.questoes; RV.usu = u.usuarios; })
+  Promise.all([api(`/admin/revisao?por=${RV.por}&pagina=${RV.pagina}`), api('/admin/usuarios' + (RV.busca ? '?busca=' + encodeURIComponent(RV.busca) : ''))])
+    .then(([r, u]) => {
+      RV.lista = r.questoes; RV.total = r.total; RV.usu = u.usuarios;
+      const pags = Math.max(1, Math.ceil(r.total / RV.por)); // aprovou a última da última página: volta uma
+      if (RV.pagina > pags) { RV.pagina = pags; RV.lista = null; }
+    })
     .catch(e => { RV.lista = RV.lista || []; RV.usu = RV.usu || []; toast(e.message); })
     .finally(() => { RV.carregando = false; if (cur === 'admin') render(); });
 }
@@ -743,19 +747,23 @@ V.admin = () => {
   const RV = ui.rev;
   if (!RV.lista && !RV.carregando) carregaRev();
   const k = (v, t) => `<div class="kpi"><b>${v ?? '—'}</b><span>${t}</span></div>`;
-  const revisao = `<section class="sec card"><h2>Revisão de questões${RV.lista && RV.lista.length ? ` <span class="badge">${RV.lista.length}</span>` : ''}</h2><p class="small" style="margin:4px 0 12px">Questões enviadas pelos professores e questões de prova importadas. Aprovadas entram no banco de todos os alunos; recusadas voltam para o professor com o motivo (as importadas só ficam fora do banco).</p>
-    ${!RV.lista ? '<p class="mut">Carregando…</p>' : RV.lista.length ? `<div class="grid">${RV.lista.map(q => `<div class="revq">
+  const pags = Math.max(1, Math.ceil(RV.total / RV.por));
+  const paginacao = RV.lista && RV.total > 20 ? `<div class="row" style="margin:12px 0"><span class="small">${RV.total} questões · página ${RV.pagina} de ${pags}</span><span class="sp"></span>
+    <select data-chg="revpor" aria-label="Por página" style="width:auto">${[20, 50, 100].map(n => `<option value="${n}" ${n === RV.por ? 'selected' : ''}>${n} por página</option>`).join('')}</select>
+    <button type="button" class="btn sm" data-act="revpag" data-d="-1" ${RV.pagina <= 1 ? 'disabled' : ''}>${ic('back')}Anterior</button><button type="button" class="btn sm" data-act="revpag" data-d="1" ${RV.pagina >= pags ? 'disabled' : ''}>Próxima${ic('next')}</button></div>` : '';
+  const revisao = `<section class="sec card"><h2>Revisão de questões${RV.total ? ` <span class="badge">${RV.total}</span>` : ''}</h2><p class="small" style="margin:4px 0 12px">Questões enviadas pelos professores e questões de prova importadas. Aprovadas entram no banco de todos os alunos; recusadas voltam para o professor com o motivo (as importadas só ficam fora do banco).</p>
+    ${paginacao}${!RV.lista ? '<p class="mut">Carregando…</p>' : RV.lista.length ? `<div class="grid">${RV.lista.map(q => `<div class="revq">
       <div class="row"><span class="tag"><i class="dot" style="background:${disc(q.disc).cor}"></i>${esc(disc(q.disc).nome)}</span><span class="tag">· ${esc(q.assunto)} · ${esc(q.nivel)} · ${DIFS[q.dif]}</span><span class="sp"></span><span class="small">${q.autor ? esc(q.autor) + ' · enviada' : 'Importada'} em ${dataBr(q.enviado)}</span></div>
       ${!q.autor && fonteTxt(q) ? `<p class="small autor">${ic('book')}${esc(fonteTxt(q))}</p>` : ''}
       ${qPreview(q)}
       ${RV.recusa === q.id ? `<form class="grid" style="gap:8px;margin-top:12px" data-form="revrecusa" data-id="${esc(q.id)}"><label class="f">Motivo da recusa${q.autor ? ' (o professor vai ver)' : ''}<textarea name="motivo" required maxlength="500"></textarea></label><div class="row"><button class="btn" style="color:var(--err)">Recusar</button><button type="button" class="btn ghost" data-act="revcancela">Cancelar</button></div></form>`
         : `<div class="row" style="margin-top:12px"><button type="button" class="btn pri" data-act="revaprova" data-id="${esc(q.id)}">Aprovar e publicar</button><button type="button" class="btn" data-act="revrecusa" data-id="${esc(q.id)}">Recusar…</button></div>`}
-    </div>`).join('')}</div>` : '<p class="mut">Nenhuma questão aguardando revisão.</p>'}</section>`;
+    </div>`).join('')}</div>${paginacao}` : '<p class="mut">Nenhuma questão aguardando revisão.</p>'}</section>`;
   const professores = `<section class="sec card"><h2>Professores parceiros</h2><p class="small" style="margin:4px 0 12px">O professor cria a conta normalmente; depois procure pelo nome ou e-mail e torne-o professor. Ele passa a ver "Minhas questões".</p>
     <form class="row" data-form="usubusca" style="margin-bottom:12px"><input type="search" name="b" value="${esc(RV.busca)}" placeholder="Nome ou e-mail" style="flex:1;max-width:420px"><button class="btn">Buscar</button>${RV.busca ? '<button type="button" class="btn ghost" data-act="usulimpa">Ver professores</button>' : ''}</form>
     ${!RV.usu ? '<p class="mut">Carregando…</p>' : RV.usu.length ? `<table class="stack"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Publicadas</th><th></th></tr></thead><tbody>${RV.usu.map(u => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${u.perfil === 'professor' ? 'Professor' : u.perfil === 'admin' ? 'Administrador' : 'Aluno'}</td><td class="num">${u.publicadas}</td><td style="text-align:right">${u.perfil === 'admin' ? '' : u.perfil === 'professor' ? `<button type="button" class="btn sm" data-act="usuperfil" data-id="${u.id}" data-p="aluno">Remover professor</button>` : `<button type="button" class="btn sm pri" data-act="usuperfil" data-id="${u.id}" data-p="professor">Tornar professor</button>`}</td></tr>`).join('')}</tbody></table>`
       : `<p class="mut">${RV.busca ? 'Ninguém encontrado.' : 'Nenhum professor ainda. Busque pelo nome ou e-mail.'}</p>`}</section>`;
-  const pend = RV.lista ? RV.lista.length : 0;
+  const pend = RV.total;
   const aba = (id, nome) => `<button type="button" role="tab" data-act="admaba" data-v="${id}" aria-selected="${RV.aba === id}">${nome}</button>`;
   main.innerHTML = `<div class="head"><div><h1>Administração</h1><p>Alunos, uso e conteúdo da plataforma.</p></div><button type="button" class="btn sm" data-act="admrecarrega">Atualizar</button></div>
   <div class="abas" role="tablist">${aba('geral', 'Geral')}${aba('revisao', `Revisão das questões${pend ? ` <span class="badge">${pend}</span>` : ''}`)}</div>
@@ -821,7 +829,7 @@ async function enviarAuth(f) {
 /** Depois do login (ou com sessão salva): carrega conteúdo e progresso e abre o app */
 async function entrarNoApp(a) {
   aluno = a;
-  auth.innerHTML = '<div class="auth-form"><p class="mut">Carregando seu material…</p></div>';
+  auth.innerHTML = '<p class="mut" style="grid-column:1/-1;place-self:center">Carregando seu material…</p>';
   const [cont, me] = await Promise.all([api('/conteudo'), api('/me')]);
   C = cont; DISC = C.disciplinas; aluno = me.aluno; acesso = me.acesso || acesso; iaOn = !!me.ia && acesso.liberado; ui = novoUi();
   await carregarEstado();
@@ -1028,7 +1036,8 @@ Object.assign(ACT, {
     const U = ui.alu, id = U.conf; U.conf = '';
     api('/admin/alunos/' + id, { method: 'DELETE' }).then(r => { toast(r.desativado ? 'O usuário tem movimentação: foi desativado em vez de excluído.' : 'Usuário excluído.'); recarregaAlu(); }).catch(e => { toast(e.message); render(); });
   },
-  alupag: b => { ui.alu.pagina += Number(b.dataset.d); carregaAlu(); render(); }
+  alupag: b => { ui.alu.pagina += Number(b.dataset.d); carregaAlu(); render(); },
+  revpag: b => { ui.rev.pagina += Number(b.dataset.d); ui.rev.lista = null; render(); main.scrollIntoView(); }
 });
 document.addEventListener('dblclick', e => { const tr = e.target.closest('.grade tr[data-id]'); if (tr && !e.target.closest('.acoes')) ACT.aluedit(tr); });
 document.addEventListener('focusin', e => { if (e.target.matches('[data-form=alu] input:not([type=checkbox]), .alubar input')) e.target.select(); });
@@ -1042,6 +1051,7 @@ document.addEventListener('change', e => {
   if (c === 'alusit') { U.sit = e.target.value; U.pagina = 1; carregaAlu(); }
   else if (c === 'aluperfil') { U.perfil = e.target.value; U.pagina = 1; carregaAlu(); }
   else if (c === 'alupor') { U.por = Number(e.target.value); U.pagina = 1; carregaAlu(); }
+  else if (c === 'revpor') { ui.rev.por = Number(e.target.value); ui.rev.pagina = 1; ui.rev.lista = null; render(); }
 });
 document.addEventListener('submit', e => {
   const f = e.target, k = f.dataset.form, U = ui.alu;

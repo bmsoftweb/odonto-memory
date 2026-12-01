@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.1.6 — 01/12/2026
+- Revisão das questões paginada (20, 50 ou 100 por página, com Anterior/Próxima em cima e embaixo); o número de pendentes mostra o total da fila.
+- "Carregando seu material…" centralizado na tela.
+- Script `scripts/importar.ts` para importar JSONs de conteúdo direto no banco; `scripts/baixar-enem.mjs` não repete a questão da borda das páginas da API.
+
 ## 0.1.5 — 01/12/2026
 - Questões de prova (concurso, residência, vestibular, ENADE) importadas entram "em revisão" e só aparecem para os alunos depois de aprovadas; reimportar não muda o status de quem já existe e o aviso da importação diz quantas ficaram aguardando.
 - Administração em duas abas: "Geral" (indicadores, questões difíceis, professores, importação) e "Revisão das questões" (com o número de pendentes); a revisão lista também as importadas, com a fonte.

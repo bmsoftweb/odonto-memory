@@ -39,8 +39,12 @@ for (let ano = ini; ano <= fim; ano++) {
     if (!r.metadata.hasMore) break;
     await pausa(300);
   }
-  const questoes = [], fora = [];
+  const questoes = [], fora = [], vistas = new Set();
   for (const q of brutas) {
+    // A paginação da API repete a questão da borda (50, 100, 150...)
+    const chave = q.index + '|' + q.language;
+    if (vistas.has(chave)) continue;
+    vistas.add(chave);
     const correta = L.indexOf(q.correctAlternative);
     const [disc, area] = DISC[q.discipline] || [];
     const alts = q.alternatives.map((a) => [a.text, a.file && img(a.file)].filter(Boolean).join('\n'));
