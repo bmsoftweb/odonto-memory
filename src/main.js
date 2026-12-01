@@ -639,14 +639,14 @@ V.assinatura = () => {
   let situacao;
   if (A.motivo === 'livre') situacao = 'A cobrança não está ativada neste servidor: o acesso completo está liberado para todos.';
   else if (A.motivo === 'equipe') situacao = 'Professores e administradores têm acesso completo, sem assinatura.';
-  else if (s && s.status === 'pendente') situacao = `Aguardando o pagamento do plano <b>${esc(P.nome)}</b> (${brl(s.valor)}). Assim que o Asaas confirmar, o acesso é liberado.${A.motivo === 'teste' ? ` Seu teste grátis continua até ${dataBr(diaAntes(A.teste_ate))}.` : ''}`;
-  else if (A.motivo === 'assinatura') situacao = s.status === 'cancelada' ? `Assinatura cancelada. Seu acesso continua até <b>${dataBr(s.valido_ate)}</b>.`
+  else if (s && s.status === 'pendente') situacao = `Aguardando o pagamento do plano <b>${esc(P.nome)}</b> (${brl(s.valor)}). ${A.motivo === 'assinatura' ? ` Seu acesso já pago continua até <b>${dataBr(A.pago_ate)}</b>; a primeira cobrança vence nessa data.` : ` Assim que o Asaas confirmar, o acesso é liberado.${A.motivo === 'teste' ? ` Seu teste grátis continua até ${dataBr(diaAntes(A.teste_ate))}.` : ''}`}`;
+  else if (A.motivo === 'assinatura') situacao = s.status === 'cancelada' ? `Assinatura cancelada. Seu acesso continua até <b>${dataBr(A.pago_ate)}</b>. Assinando de novo, a primeira cobrança só vence nessa data.`
     : s.status === 'atrasada' ? `Pagamento em atraso. Acesso até <b>${dataBr(s.valido_ate)}</b>; pague a fatura para não perder o acesso.`
     : `Plano <b>${esc(P.nome)}</b> ativo (${brl(s.valor)}). Acesso garantido até <b>${dataBr(s.valido_ate)}</b>; renova automaticamente.`;
   else if (A.motivo === 'teste') situacao = `Você está no teste grátis, com acesso completo até <b>${dataBr(diaAntes(A.teste_ate))}</b>. Assinando agora, a primeira cobrança vence no fim do teste.`;
   else situacao = `Seu teste grátis acabou. Na versão gratuita você tem parte do conteúdo e ${acesso.questoesDia} questões por dia, sem a Cúspide IA.`;
   const fatura = s && s.fatura_url && s.status !== 'cancelada' ? `<a class="btn pri" href="${esc(s.fatura_url)}" target="_blank" rel="noopener">Pagar fatura</a>` : '';
-  const podeAssinar = D.cobranca && ['teste', 'amostra', 'assinatura'].includes(A.motivo) && (!s || s.status === 'pendente' || (s.status === 'cancelada' && A.motivo !== 'assinatura'));
+  const podeAssinar = D.cobranca && ['teste', 'amostra', 'assinatura'].includes(A.motivo) && (!s || s.status === 'pendente' || s.status === 'cancelada');
   const podeCancelar = s && ['ativa', 'atrasada'].includes(s.status);
   main.innerHTML = head + `<section class="card"><h2>Situação</h2><p style="margin-top:8px">${situacao}</p>
     ${fatura || podeCancelar ? `<div class="row" style="margin-top:14px">${fatura}${podeCancelar ? (S.conf ? '<span class="confirm"><span>Cancelar a renovação? O acesso continua até o fim do período pago.</span><button type="button" class="btn sm" style="color:var(--err)" data-act="asscancelaok">Cancelar assinatura</button><button type="button" class="btn sm" data-act="asscancelano">Voltar</button></span>' : '<button type="button" class="btn ghost" style="color:var(--err)" data-act="asscancela">Cancelar assinatura</button>') : ''}</div>` : ''}</section>
@@ -739,11 +739,11 @@ V.admin = () => {
       : `<p class="mut">${RV.busca ? 'Ninguém encontrado.' : 'Nenhum professor ainda. Busque pelo nome ou e-mail.'}</p>`}</section>`;
   main.innerHTML = `<div class="head"><div><h1>Administração</h1><p>Alunos, uso e conteúdo da plataforma.</p></div><button type="button" class="btn sm" data-act="admrecarrega">Atualizar</button></div>
   ${revisao}
-  ${R && R.erro ? `<div class="empty">${esc(R.erro)}</div>` : R ? `<div class="kpis">${k(R.alunos.alunos, 'alunos cadastrados')}${k(R.alunos.ativos7d, 'ativos em 7 dias')}${k(R.alunos.novos7d, 'novos em 7 dias')}${k(R.alunos.assinantes, 'assinantes')}${k(R.respostas.hoje, 'respostas hoje')}${k(R.respostas.respostas, 'respostas no total')}</div>
+  ${R && R.erro ? `<div class="empty">${esc(R.erro)}</div>` : R ? `<div class="kpis sec"><a class="kpi link" href="#alunos" title="Ver e manter os alunos"><b>${R.alunos.alunos ?? '—'}</b><span>alunos cadastrados ›</span></a>${k(R.alunos.ativos7d, 'ativos em 7 dias')}${k(R.alunos.novos7d, 'novos em 7 dias')}${k(R.alunos.assinantes, 'assinantes')}${k(R.respostas.hoje, 'respostas hoje')}${k(R.respostas.respostas, 'respostas no total')}</div>
   <div class="kpis" style="margin-top:12px">${k(R.conteudo.questoes, 'questões')}${k(R.conteudo.decks, 'baralhos')}${k(R.conteudo.cards, 'flashcards')}${k(R.conteudo.resumos, 'resumos')}${k(R.conteudo.pilulas, 'pílulas')}</div>
   <section class="sec card"><h2>Questões mais difíceis</h2><p class="small" style="margin:4px 0 10px">Primeira tentativa, com 5 ou mais respostas. Acerto muito baixo pode indicar gabarito errado.</p>${R.dificeis.length ? `<table class="stack"><thead><tr><th>Questão</th><th>Assunto</th><th>Respostas</th><th>Acerto</th></tr></thead><tbody>${R.dificeis.map(d => `<tr><td>${esc(d.id)}</td><td>${esc(d.assunto)}</td><td class="num">${d.n}</td><td class="num">${d.acerto}%</td></tr>`).join('')}</tbody></table>` : '<p class="mut">Ainda sem respostas suficientes.</p>'}</section>` : '<p class="mut">Carregando…</p>'}
   <div class="grid g2 sec">
-    <form class="card grid" style="gap:12px" data-form="imp"><h2>Importar conteúdo</h2><p class="small">Vale para todos os alunos. Reimportar o mesmo id atualiza o item; pílulas enviadas substituem as atuais.</p><label class="f">Arquivo .json<input type="file" accept=".json,application/json" data-chg="impfile"></label><label class="f">Ou cole o JSON<textarea name="j" id="impj" style="min-height:160px;font-family:ui-monospace,monospace;font-size:13px"></textarea></label><button class="btn pri" ${I.importando ? 'disabled' : ''}>${I.importando ? 'Importando…' : 'Importar'}</button>${I.msg ? `<p role="status" style="white-space:pre-wrap">${esc(I.msg)}</p>` : ''}</form>
+    <form class="card grid" style="gap:12px;align-content:start" data-form="imp"><h2>Importar conteúdo</h2><p class="small">Vale para todos os alunos. Reimportar o mesmo id atualiza o item; pílulas enviadas substituem as atuais.</p><label class="f">Arquivo .json<input type="file" accept=".json,application/json" data-chg="impfile"></label><label class="f">Ou cole o JSON<textarea name="j" id="impj" style="min-height:160px;font-family:ui-monospace,monospace;font-size:13px"></textarea></label><button class="btn pri" ${I.importando ? 'disabled' : ''}>${I.importando ? 'Importando…' : 'Importar'}</button>${I.msg ? `<p role="status" style="white-space:pre-wrap">${esc(I.msg)}</p>` : ''}</form>
     <div class="card"><div class="row"><h2>Formato</h2><span class="sp"></span><button type="button" class="btn sm" data-act="copiarex">Copiar exemplo</button></div>
       <p class="small" style="margin:6px 0 10px">Disciplinas atuais: ${DISC.map(d => `<b>${esc(d.id)}</b> ${esc(d.nome)}`).join(', ')}. "correta" começa em 0 (A = 0). Disciplina nova precisa vir em "disciplinas".</p><pre>${esc(EXEMPLO)}</pre></div>
   </div>`;
@@ -932,6 +932,101 @@ const ACT = {
   zerarok: () => { const imp = st.imp, meus = st.meus; st = VAZIO(); st.imp = imp; st.meus = meus; ui.imp.conf = ''; ui.imp.msg = ''; save(); render(); toast('Progresso apagado. Seus baralhos e questões salvas foram mantidos.'); },
   cancconf: () => { ui.imp.conf = ''; render(); }
 };
+
+/* ---------- alunos (administração: lista e manutenção) ---------- */
+ICON.trash = '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>';
+ui.alu = { dados: null, carregando: false, busca: '', sit: 'ativos', por: 20, pagina: 1, sel: '', edit: null, conf: '' };
+const ACESSO_A = { livre: ['Livre', 'new'], equipe: ['Equipe', 'new'], assinatura: ['Assinante', 'ok'], teste: ['Teste grátis', 'warn'], amostra: ['Gratuita', 'err'] };
+const PERFIL_A = { aluno: 'Aluno', professor: 'Professor', admin: 'Administrador' };
+const dataHoraBr = s => s ? `${dataBr(s)} ${s.slice(11, 16)}` : '';
+const cpfFmt = d => String(d || '').replace(/\D/g, '').slice(0, 11).replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
+function carregaAlu() {
+  const U = ui.alu; U.carregando = true;
+  api(`/admin/alunos?busca=${encodeURIComponent(U.busca)}&situacao=${U.sit}&por=${U.por}&pagina=${U.pagina}`)
+    .then(r => { U.dados = r; }).catch(e => { U.dados = U.dados || { total: 0, alunos: [] }; toast(e.message); })
+    .finally(() => { U.carregando = false; if (cur === 'alunos') render(); });
+}
+const recarregaAlu = () => { ui.alu.dados = null; ui.imp.resumo = null; carregaAlu(); };
+V.alunos = () => {
+  if (!aluno.admin) { location.hash = 'inicio'; return; }
+  const U = ui.alu;
+  if (U.edit) return formAluno();
+  if (!U.dados && !U.carregando) carregaAlu();
+  const D = U.dados, eu = String(aluno.id);
+  const op = (v, t, a) => `<option value="${v}" ${a == v ? 'selected' : ''}>${t}</option>`;
+  const conf = U.conf && D && D.alunos.find(a => a.id === U.conf);
+  const linhas = !D ? '' : D.alunos.map(a => {
+    const podeExc = a.perfil !== 'admin' && a.id !== eu;
+    return `<tr class="${a.id === U.sel ? 'sel' : ''}" data-act="alusel" data-id="${a.id}">
+      <td>${esc(a.nome)}</td><td>${esc(a.email)}</td><td>${PERFIL_A[a.perfil]}</td>
+      <td><span class="st ${ACESSO_A[a.acesso][1]}">${ACESSO_A[a.acesso][0]}</span>${a.acesso === 'assinatura' ? ` <span class="small">até ${dataBr(a.pago_ate)}</span>` : ''}</td>
+      <td class="c">${dataBr(a.criado_em)}</td><td class="c">${dataHoraBr(a.ultimo_acesso)}</td>
+      <td class="c"><span class="st ${a.ativo ? 'ok' : 'new'}">${a.ativo ? 'Sim' : 'Não'}</span></td>
+      <td class="c acoes"><button type="button" class="acao" data-act="aluedit" data-id="${a.id}" title="Editar" aria-label="Editar">${ic('pen')}</button>${podeExc
+        ? `<button type="button" class="acao exc" data-act="aluexc" data-id="${a.id}" title="Excluir" aria-label="Excluir">${ic('trash')}</button>`
+        : `<span class="acao vazio" title="Excluir: não disponível nesta situação">${ic('trash')}</span>`}</td></tr>`;
+  }).join('');
+  const pags = D ? Math.max(1, Math.ceil(D.total / U.por)) : 1;
+  main.innerHTML = `<div class="head"><div><h1>Alunos</h1><p>Cadastro de alunos, professores e administradores.</p></div><a class="btn sm" href="#admin">${ic('back')}Administração</a></div>
+  <form class="row alubar" data-form="alubusca"><input type="search" name="b" value="${esc(U.busca)}" placeholder="Nome, e-mail ou CPF"><button class="btn">Buscar</button>
+    <select data-chg="alusit" aria-label="Situação">${op('ativos', 'Ativos', U.sit)}${op('inativos', 'Inativos', U.sit)}${op('todos', 'Todos', U.sit)}</select>
+    <select data-chg="alupor" aria-label="Por página">${[20, 50, 100].map(n => op(n, n + ' por página', U.por)).join('')}</select>
+    <span class="sp"></span><button type="button" class="btn pri" data-act="alunovo">Novo</button></form>
+  ${conf ? `<div class="confirm" style="margin-top:12px"><span>Excluir <b>${esc(conf.nome)}</b>? Quem já tem respostas, assinatura ou questões não é apagado, só desativado.</span><button type="button" class="btn sm" style="color:var(--err)" data-act="aluexcok">Excluir</button><button type="button" class="btn sm" data-act="aluexcno">Cancelar</button></div>` : ''}
+  ${!D ? '<p class="mut" style="margin-top:14px">Carregando…</p>' : !D.alunos.length ? '<div class="empty" style="margin-top:14px">Nenhum aluno encontrado.</div>'
+    : `<div class="grade-wrap"><table class="grade" style="${U.carregando ? 'opacity:.6' : ''}"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Acesso</th><th class="c">Cadastro</th><th class="c">Último acesso</th><th class="c">Ativo</th><th class="c">Ações</th></tr></thead><tbody>${linhas}</tbody></table></div>
+    <div class="row" style="margin-top:10px"><span class="small">${D.total} ${D.total === 1 ? 'aluno' : 'alunos'} · página ${U.pagina} de ${pags}</span><span class="sp"></span>
+      <button type="button" class="btn sm" data-act="alupag" data-d="-1" ${U.pagina <= 1 ? 'disabled' : ''}>${ic('back')}Anterior</button><button type="button" class="btn sm" data-act="alupag" data-d="1" ${U.pagina >= pags ? 'disabled' : ''}>Próxima${ic('next')}</button></div>`}`;
+};
+function formAluno() {
+  const a = ui.alu.edit === 'novo' ? null : ui.alu.edit, adm = a && a.perfil === 'admin', eu = a && a.id === String(aluno.id);
+  const tg = (n, t, on, dis) => `<label class="tgl"><input type="checkbox" role="switch" name="${n}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}>${t}</label>${dis && on ? `<input type="hidden" name="${n}" value="on">` : ''}`;
+  main.innerHTML = `<div class="head"><div><h1>${a ? 'Editar aluno' : 'Novo aluno'}</h1>${a ? `<p>${esc(a.nome)}</p>` : ''}</div><button type="button" class="btn sm" data-act="aluvolta">${ic('back')}Voltar</button></div>
+  <form class="card grid g2 aluform" data-form="alu" autocomplete="off">
+    <label class="f">Nome<input type="text" name="nome" required maxlength="120" value="${esc(a ? a.nome : '')}"></label>
+    <label class="f">E-mail<input type="email" name="email" required maxlength="180" value="${esc(a ? a.email : '')}"></label>
+    <label class="f">CPF<input type="text" name="cpf" id="alucpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" value="${cpfFmt(a && a.cpf)}"></label>
+    <label class="f">Perfil<select name="perfil" ${adm ? 'disabled' : ''}>${adm ? '<option>Administrador</option>' : ['aluno', 'professor'].map(p => `<option value="${p}" ${a && a.perfil === p ? 'selected' : ''}>${PERFIL_A[p]}</option>`).join('')}</select></label>
+    <label class="f">${a ? 'Nova senha (em branco mantém a atual)' : 'Senha'}<input type="password" name="senha" minlength="6" autocomplete="new-password" ${a ? '' : 'required'}></label>
+    <div class="row" style="gap:22px;align-self:end;min-height:44px">${tg('ativo', 'Ativo', a ? a.ativo : true, eu)}${tg('email_confirmado', 'E-mail confirmado', a ? a.email_confirmado : true)}</div>
+    ${a ? `<p class="small" style="grid-column:1/-1">Cadastro em ${dataHoraBr(a.criado_em)} · último acesso ${a.ultimo_acesso ? dataHoraBr(a.ultimo_acesso) : 'nunca'} · acesso: <span class="st ${ACESSO_A[a.acesso][1]}">${ACESSO_A[a.acesso][0]}</span>${a.acesso === 'assinatura' ? ` até ${dataBr(a.pago_ate)}` : a.acesso === 'teste' ? ` até ${dataBr(diaAntes(a.teste_ate))}` : ''}</p>` : ''}
+    <div class="row" style="grid-column:1/-1"><button class="btn pri">Salvar</button><button type="button" class="btn ghost" data-act="aluvolta">Cancelar</button></div>
+  </form>`;
+  if (!a) $('[data-form=alu] [name=nome]').focus();
+}
+Object.assign(ACT, {
+  alusel: b => { ui.alu.sel = b.dataset.id; $$('.grade tr.sel').forEach(t => t.classList.remove('sel')); b.classList.add('sel'); },
+  alunovo: () => { ui.alu.edit = 'novo'; render(); },
+  aluedit: b => { const U = ui.alu; U.sel = b.dataset.id; U.edit = U.dados.alunos.find(a => a.id === b.dataset.id); render(); scrollTo(0, 0); },
+  aluvolta: () => { ui.alu.edit = null; render(); },
+  aluexc: b => { ui.alu.sel = ui.alu.conf = b.dataset.id; render(); },
+  aluexcno: () => { ui.alu.conf = ''; render(); },
+  aluexcok: () => {
+    const U = ui.alu, id = U.conf; U.conf = '';
+    api('/admin/alunos/' + id, { method: 'DELETE' }).then(r => { toast(r.desativado ? 'O aluno tem movimentação: foi desativado em vez de excluído.' : 'Aluno excluído.'); recarregaAlu(); }).catch(e => { toast(e.message); render(); });
+  },
+  alupag: b => { ui.alu.pagina += Number(b.dataset.d); carregaAlu(); render(); }
+});
+document.addEventListener('dblclick', e => { const tr = e.target.closest('.grade tr[data-id]'); if (tr && !e.target.closest('.acoes')) ACT.aluedit(tr); });
+document.addEventListener('focusin', e => { if (e.target.matches('[data-form=alu] input:not([type=checkbox]), .alubar input')) e.target.select(); });
+document.addEventListener('input', e => { if (e.target.id === 'alucpf') e.target.value = cpfFmt(e.target.value); });
+document.addEventListener('change', e => {
+  const c = e.target.dataset.chg, U = ui.alu;
+  if (c === 'alusit') { U.sit = e.target.value; U.pagina = 1; carregaAlu(); }
+  else if (c === 'alupor') { U.por = Number(e.target.value); U.pagina = 1; carregaAlu(); }
+});
+document.addEventListener('submit', e => {
+  const f = e.target, k = f.dataset.form, U = ui.alu;
+  if (k === 'alubusca' || k === 'alu') e.preventDefault();
+  if (k === 'alubusca') { U.busca = String(new FormData(f).get('b')).trim(); U.pagina = 1; carregaAlu(); render(); }
+  if (k !== 'alu') return;
+  const fd = new FormData(f), a = U.edit === 'novo' ? null : U.edit, btn = f.querySelector('.btn.pri');
+  const body = { nome: fd.get('nome'), email: fd.get('email'), cpf: fd.get('cpf'), perfil: fd.get('perfil') || 'aluno', senha: fd.get('senha'), ativo: fd.has('ativo'), email_confirmado: fd.has('email_confirmado') };
+  btn.disabled = true;
+  api(a ? '/admin/alunos/' + a.id : '/admin/alunos', { method: a ? 'PUT' : 'POST', body })
+    .then(r => { toast('Aluno salvo.'); U.edit = null; U.sel = r.aluno.id; recarregaAlu(); render(); })
+    .catch(e => { toast(e.message); btn.disabled = false; });
+});
 
 document.addEventListener('click', e => {
   const sh = $('#sheet'); if (!sh.hidden && (e.target === sh || e.target.closest('#sheet a'))) sh.hidden = true;

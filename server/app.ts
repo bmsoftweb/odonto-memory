@@ -5,6 +5,7 @@ import { registrarRotasConta, exigirAluno, exigirAdmin, alunoPublico, trocarSenh
 import { carregarConteudo, importarConteudo } from './conteudo.js';
 import { conversar, questaoParecida, iaConfigurada } from './ia.js';
 import { registrarRotasAutoria } from './autoria.js';
+import { registrarRotasAlunos } from './alunos.js';
 import { acessoDe, exigirAcesso, registrarRotasAssinatura, registrarWebhookAsaas, QUESTOES_DIA_AMOSTRA } from './assinatura.js';
 
 type Rota = (req: Request, res: Response) => Promise<unknown>;
@@ -153,6 +154,7 @@ export function createApp() {
   }));
 
   registrarRotasAutoria(app);
+  registrarRotasAlunos(app);
   registrarRotasAssinatura(app);
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));

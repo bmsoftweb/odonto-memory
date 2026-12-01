@@ -52,6 +52,8 @@ export type Acesso = {
   teste_ate?: string;
   hoje?: string;
   assinatura?: any;
+  /** Último dia já pago, somando todas as assinaturas (a cancelada continua valendo até o fim do período) */
+  pago_ate?: string | null;
 };
 
 /** Situação de acesso do aluno (lida a cada requisição que precisa dela) */
@@ -69,9 +71,11 @@ export async function acessoDe(a: any): Promise<Acesso> {
     [a.id],
   );
   const s = ass[0] ? { ...ass[0], valor: Number(ass[0].valor) } : null;
-  // cancelada continua valendo até o fim do período já pago
-  const base = { teste_ate: d.teste_ate, hoje: d.hoje, assinatura: s };
-  if (s && s.status !== 'pendente' && s.valido_ate && s.valido_ate >= d.hoje) return { liberado: true, motivo: 'assinatura', ...base };
+  // Período pago de qualquer assinatura (a cancelada continua valendo; quem reassina não perde o que já pagou)
+  const [[pg]] = await pool.query<any[]>("SELECT DATE_FORMAT(MAX(valido_ate), '%Y-%m-%d') AS ate FROM assinaturas WHERE aluno_id = ?", [a.id]);
+  const pago_ate = pg.ate && pg.ate >= d.hoje ? pg.ate : null;
+  const base = { teste_ate: d.teste_ate, hoje: d.hoje, assinatura: s, pago_ate };
+  if (pago_ate) return { liberado: true, motivo: 'assinatura', ...base };
   if (d.hoje < d.teste_ate) return { liberado: true, motivo: 'teste', ...base };
   return { liberado: false, motivo: 'amostra', ...base };
 }
@@ -186,8 +190,8 @@ export function registrarRotasAssinatura(app: Express) {
     }
 
     const P = PLANOS[plano];
-    // Primeira cobrança vence hoje; se ainda estiver no teste, vence no fim do teste (não perde os dias grátis)
-    const vence = acesso.motivo === 'teste' && acesso.teste_ate ? acesso.teste_ate : acesso.hoje;
+    // Primeira cobrança vence hoje; ainda no teste ou com período já pago, vence quando ele acabar (não perde dias)
+    const vence = [acesso.hoje!, acesso.teste_ate!, acesso.pago_ate || ''].sort().pop()!;
     const sub = await asaas('/subscriptions', 'POST', {
       customer: cliente, billingType: 'UNDEFINED', value: P.valor, nextDueDate: vence, cycle: P.ciclo,
       description: `Esmalte - plano ${P.nome}`, externalReference: String(a.id),
