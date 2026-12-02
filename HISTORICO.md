@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 0.1.11 — 02/12/2026
+- Tabelas com o conteúdo das linhas centralizado na vertical (texto alinhado com os botões).
+- Lista de professores: título da coluna "Publicadas" alinhado à direita, como os números.
+
 ## 0.1.10 — 02/12/2026
 - Tela de login no padrão dos apps BMsoft (modelo: erp-compras): painel com ilustração de estudo/odontologia, campos com ícone, olho para mostrar a senha, "Lembrar neste dispositivo" (guarda só o e-mail, com Limpar), botão de tema claro/escuro e rodapé com a versão. Criar conta, Esqueci a senha e Nova senha no mesmo visual.
 - Erros do login aparecem no aviso flutuante vermelho no canto inferior direito (fecha no X ou em 10 s).
