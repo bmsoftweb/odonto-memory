@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.1.12 — 01/12/2026
+- App renomeado de Esmalte para ODONTOmemory: título, logo do menu e do topo, tela de login, e-mails, cobrança do Asaas e apresentação da Cúspide. Repositório agora em `bmsoftweb/odonto-memory`.
+- Marca: "ODONTO" na cor de destaque da paleta e "memory" menor, em cinza claro; ícone do dente branco sobre fundo rosa da paleta, sem sombra.
+- Mantidos de propósito: nome do banco (`esmalte`) e as chaves guardadas no navegador, para ninguém perder a sessão nem o progresso.
+
 ## 0.1.11 — 02/12/2026
 - Tabelas com o conteúdo das linhas centralizado na vertical (texto alinhado com os botões).
 - Lista de professores: título da coluna "Publicadas" alinhado à direita, como os números.

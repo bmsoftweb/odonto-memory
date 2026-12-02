@@ -265,7 +265,7 @@ function filtra(f) {
     return true;
   });
 }
-const ORIGENS_Q = { autoral: 'Questão Esmalte', professor: 'Professor', concurso: 'Concurso', residencia: 'Residência', vestibular: 'Vestibular', enade: 'ENADE', teste_progresso: 'Teste de Progresso' };
+const ORIGENS_Q = { autoral: 'Questão ODONTOmemory', professor: 'Professor', concurso: 'Concurso', residencia: 'Residência', vestibular: 'Vestibular', enade: 'ENADE', teste_progresso: 'Teste de Progresso' };
 /** "VUNESP · 2025 · Prefeitura de Itatiba-SP · Dentista" (ou "Adaptada de ...") */
 const fonteTxt = q => { const f = q.fonte; if (!f) return ''; const s = [f.banca, f.ano, f.instituicao, f.cargo].filter(Boolean).join(' · '); return s && (f.adaptada ? 'Adaptada de ' + s : s); };
 const opcoes = (lista, sel) => [...new Set(lista.filter(Boolean).map(String))].sort().map(v => `<option ${sel === v ? 'selected' : ''}>${esc(v)}</option>`).join('');
@@ -828,14 +828,14 @@ function telaAuth(modoA, msg = '', tokenReset = '') {
   }[modoA];
   const botao = { entrar: 'Entrar', cadastro: 'Criar conta', esqueci: 'Enviar link', redefinir: 'Salvar nova senha' }[modoA];
   const sub = {
-    entrar: 'Entre com o e-mail e a senha da sua conta Esmalte.',
+    entrar: 'Entre com o e-mail e a senha da sua conta ODONTOmemory.',
     cadastro: 'Crie sua conta e comece com 14 dias de acesso completo.',
     esqueci: 'Informe o e-mail da conta para receber o link de nova senha.',
     redefinir: 'Escolha a nova senha da sua conta.'
   }[modoA];
   const escuro = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
   const lembrado = lerEmailLembrado();
-  const marca = `<div class="lg-marca"><span class="lg-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3C4.5 3 3 5 3 8c0 3 1.5 5 2 8 .4 2.5 1 5 2.5 5 1.6 0 1.6-5 4.5-5s2.9 5 4.5 5c1.5 0 2.1-2.5 2.5-5 .5-3 2-5 2-8 0-3-1.5-5-4-5-2 0-3 1-5 1S9 3 7 3z"/></svg></span><span>Esmalte</span></div>`;
+  const marca = `<div class="lg-marca"><span class="lg-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3C4.5 3 3 5 3 8c0 3 1.5 5 2 8 .4 2.5 1 5 2.5 5 1.6 0 1.6-5 4.5-5s2.9 5 4.5 5c1.5 0 2.1-2.5 2.5-5 .5-3 2-5 2-8 0-3-1.5-5-4-5-2 0-3 1-5 1S9 3 7 3z"/></svg></span><span class="marca"><b>ODONTO</b>memory</span></div>`;
   auth.innerHTML = `<div class="lg-esq">
       <div class="lg-fundo" aria-hidden="true"><svg viewBox="0 0 380 470">
         <!-- Estudo e memória: pilha de flashcards; odontologia: o dente; brilhos = lembrar/aprender -->

@@ -65,7 +65,7 @@ const MOLDURA = (titulo: string, corpo: string, link: string, botao: string) => 
   <p>${corpo}</p>
   <p style="margin:28px 0"><a href="${link}" style="background:#0b4a50;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none">${botao}</a></p>
   <p style="font-size:12px;color:#5b6f70">Se o botão não abrir, copie este endereço: ${link}</p>
-  <p style="font-size:12px;color:#5b6f70">Esmalte · BMsoft</p>
+  <p style="font-size:12px;color:#5b6f70">ODONTOmemory · BMsoft</p>
 </div>`;
 
 async function mandar(para: string, assunto: string, html: string, link: string) {
@@ -74,7 +74,7 @@ async function mandar(para: string, assunto: string, html: string, link: string)
     console.log(`[e-mail não configurado] ${assunto} → ${para}: ${link}`);
     return;
   }
-  await enviarEmail({ para, assunto, html, nomeRemetente: 'Esmalte' });
+  await enviarEmail({ para, assunto, html, nomeRemetente: 'ODONTOmemory' });
 }
 
 /** Rotas públicas de conta: cadastro, confirmação, login, esqueci a senha, redefinir */
@@ -102,7 +102,7 @@ export function registrarRotasConta(app: Express) {
       );
       if (precisaConfirmar) {
         const link = `${baseUrl(req)}/api/confirmar?token=${token}`;
-        await mandar(email, 'Confirme seu cadastro no Esmalte', MOLDURA(`Olá, ${nome.split(' ')[0]}!`, 'Falta só confirmar seu e-mail para começar a estudar.', link, 'Confirmar e-mail'), link);
+        await mandar(email, 'Confirme seu cadastro no ODONTOmemory', MOLDURA(`Olá, ${nome.split(' ')[0]}!`, 'Falta só confirmar seu e-mail para começar a estudar.', link, 'Confirmar e-mail'), link);
         return res.json({ ok: true, confirmar: true });
       }
       res.json({ ok: true, confirmar: false });
@@ -145,7 +145,7 @@ export function registrarRotasConta(app: Express) {
         const token = novoToken();
         await pool.query('UPDATE alunos SET token_reset = ?, token_reset_expira = DATE_ADD(NOW(), INTERVAL 2 HOUR) WHERE id = ?', [token, rows[0].id]);
         const link = `${baseUrl(req)}/#redefinir-${token}`;
-        await mandar(email, 'Redefinir sua senha do Esmalte', MOLDURA('Redefinir senha', 'Recebemos um pedido para trocar sua senha. O link vale por 2 horas.', link, 'Criar nova senha'), link);
+        await mandar(email, 'Redefinir sua senha do ODONTOmemory', MOLDURA('Redefinir senha', 'Recebemos um pedido para trocar sua senha. O link vale por 2 horas.', link, 'Criar nova senha'), link);
       }
       // Mesma resposta exista ou não a conta (não revela quem está cadastrado)
       res.json({ ok: true });

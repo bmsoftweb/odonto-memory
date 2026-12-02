@@ -1,4 +1,4 @@
-# Esmalte
+# ODONTOmemory
 
 Plataforma de estudos de odontologia da BMsoft (no estilo do MedSimple): questões comentadas, simulados, flashcards com repetição espaçada (SM-2), resumos, pílulas, desempenho, cronograma e a tutora Cúspide com IA (Gemini).
 

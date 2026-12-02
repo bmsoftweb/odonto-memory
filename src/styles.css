@@ -33,7 +33,7 @@ button{cursor:pointer}
 .app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
 .side{position:sticky;top:0;height:100vh;background:var(--pri2);color:var(--sobre);padding:22px 14px;display:flex;flex-direction:column;gap:18px}
 .logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;font:600 20px Jost,system-ui,sans-serif;padding:0 8px}
-.logo svg{width:28px;height:28px;fill:#fff;stroke:none}
+.logo svg{width:32px;height:32px;padding:6px;border-radius:10px;background:var(--acc);fill:#fff;stroke:none;flex:none}
 .side .logo{padding-bottom:16px;border-bottom:1px solid #ffffff1a}
 .side nav{display:flex;flex-direction:column;gap:2px;flex:1;overflow:auto}
 .side nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:var(--sobre2);text-decoration:none;font-weight:500;min-height:44px}
@@ -58,7 +58,7 @@ main:focus{outline:none}
   .app{grid-template-columns:minmax(0,1fr)}
   .side{display:none}
   .top{display:flex;position:sticky;top:0;z-index:5;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--pri2);color:#fff}
-  .top .logo{font-size:18.5px;padding:0}.top .logo svg{width:24px;height:24px}
+  .top .logo{font-size:18.5px;padding:0}.top .logo svg{width:28px;height:28px;padding:5px;border-radius:9px}
   .top .sync{font-size:11px;color:var(--sobre3)}
   .top .quem2{margin-left:auto;display:flex;align-items:center;gap:6px;color:var(--sobre);text-decoration:none;font-weight:500;max-width:55%}
   .top .quem2 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -307,8 +307,8 @@ body.deslogado .app{display:none}
 .lg-fundo .b1{top:15%;left:10%;width:280px;height:280px;border-radius:40%;transform:rotate(12deg);filter:blur(48px);background:light-dark(#ece6f6b3,#5751761a)}
 .lg-fundo .b2{bottom:10%;right:5%;width:220px;height:220px;border-radius:45%;transform:rotate(-12deg);filter:blur(36px);background:light-dark(#f6e6ee99,#c76f951a)}
 .lg-marca{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
-.lg-ico{width:36px;height:36px;border-radius:12px;background:var(--pri);display:grid;place-items:center;box-shadow:0 8px 18px light-dark(#57517640,transparent);flex:none}
-.lg-ico svg{width:20px;height:20px;fill:var(--onpri)}
+.lg-ico{width:36px;height:36px;border-radius:12px;background:var(--acc);display:grid;place-items:center;flex:none}
+.lg-ico svg{width:20px;height:20px;fill:#fff}
 .lg-chamada{flex:1;display:flex;flex-direction:column;justify-content:center}
 .lg-chamada h1{font-size:clamp(44px,5vw,60px);font-weight:700;line-height:.95;letter-spacing:-.02em;margin:0}
 .lg-chamada h1 span{color:var(--pri)}
@@ -378,3 +378,10 @@ a.kpi.link:hover{background:var(--soft)}
 .tgl input:checked::after{transform:translateX(16px)}
 .tgl input:disabled{opacity:.55;cursor:default}
 @media(max-width:700px){.aluform{grid-template-columns:1fr}}
+
+/* marca ODONTOmemory: "ODONTO" na cor de destaque da paleta */
+.marca{text-transform:none;letter-spacing:0;white-space:nowrap;color:color-mix(in srgb,var(--mut) 55%,transparent);font-weight:500;font-size:.8em}
+.marca b{color:var(--acc);font-weight:700;font-size:1.25em} /* ODONTO no tamanho original, memory menor */
+.logo .marca{color:#dcd8ea}
+.logo .marca b{color:#e6a6c0} /* sobre o roxo escuro do menu e do topo */
+.lg-marca .marca{font-size:15.2px} /* ODONTO fica com 19px */

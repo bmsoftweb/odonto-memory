@@ -1,4 +1,4 @@
--- Esmalte 002: perfil "professor" e questões enviadas por professores parceiros, com revisão do administrador.
+-- ODONTOmemory 002: perfil "professor" e questões enviadas por professores parceiros, com revisão do administrador.
 -- Questões que já existem (e as importadas pelo JSON) ficam "publicada" pelo DEFAULT.
 
 ALTER TABLE alunos

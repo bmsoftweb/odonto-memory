@@ -1,4 +1,4 @@
-/* Esmalte — conteúdo de amostra (autoral). Questões escritas para estudo, sem vínculo com bancas reais.
+/* ODONTOmemory — conteúdo de amostra (autoral). Questões escritas para estudo, sem vínculo com bancas reais.
    Para ampliar o banco, use a tela "Importar conteúdo" ou edite este arquivo. */
 window.CONTEUDO = {
   disciplinas: [

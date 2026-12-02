@@ -28,7 +28,7 @@ async function asaas(caminho: string, method = 'GET', body?: unknown) {
   const base = process.env.ASAAS_AMBIENTE === 'producao' ? 'https://api.asaas.com/v3' : 'https://api-sandbox.asaas.com/v3';
   const r = await fetch(base + caminho, {
     method,
-    headers: { 'Content-Type': 'application/json', 'User-Agent': 'esmalte', access_token: String(process.env.ASAAS_API_KEY) },
+    headers: { 'Content-Type': 'application/json', 'User-Agent': 'odontomemory', access_token: String(process.env.ASAAS_API_KEY) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const d: any = await r.json().catch(() => ({}));
@@ -194,7 +194,7 @@ export function registrarRotasAssinatura(app: Express) {
     const vence = [acesso.hoje!, acesso.teste_ate!, acesso.pago_ate || ''].sort().pop()!;
     const sub = await asaas('/subscriptions', 'POST', {
       customer: cliente, billingType: 'UNDEFINED', value: P.valor, nextDueDate: vence, cycle: P.ciclo,
-      description: `Esmalte - plano ${P.nome}`, externalReference: String(a.id),
+      description: `ODONTOmemory - plano ${P.nome}`, externalReference: String(a.id),
     });
     const [ins] = await pool.query<any>(
       "INSERT INTO assinaturas (aluno_id, plano, valor, status, asaas_assinatura_id) VALUES (?, ?, ?, 'pendente', ?)",

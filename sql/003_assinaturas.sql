@@ -1,4 +1,4 @@
--- Esmalte 003: assinatura dos alunos pelo Asaas (Pix, boleto ou cartão na fatura do Asaas).
+-- ODONTOmemory 003: assinatura dos alunos pelo Asaas (Pix, boleto ou cartão na fatura do Asaas).
 -- Teste grátis de 14 dias contado de alunos.criado_em; depois, sem assinatura válida, o aluno fica na amostra.
 
 ALTER TABLE alunos

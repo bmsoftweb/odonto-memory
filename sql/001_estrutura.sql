@@ -1,4 +1,4 @@
--- Esmalte: estrutura do banco (MySQL 8.x / MariaDB 10.6+)
+-- ODONTOmemory: estrutura do banco (MySQL 8.x / MariaDB 10.6+)
 -- Crie antes o banco:  CREATE DATABASE esmalte CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 -- JSON fica em colunas TEXT (o código faz JSON.parse) para funcionar igual em MySQL e MariaDB.
 

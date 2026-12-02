@@ -22,7 +22,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Esmalte rodando em http://0.0.0.0:${PORT}`);
+    console.log(`ODONTOmemory rodando em http://0.0.0.0:${PORT}`);
     console.log(`MySQL: ${process.env.MYSQL_HOST} / ${process.env.MYSQL_DATABASE}`);
   });
 }

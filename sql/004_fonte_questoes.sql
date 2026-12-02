@@ -1,4 +1,4 @@
--- Esmalte 004: de onde vem cada questão (autoral, professor, concurso, residência, vestibular, ENADE).
+-- ODONTOmemory 004: de onde vem cada questão (autoral, professor, concurso, residência, vestibular, ENADE).
 -- Na tela do aluno vira a linha "VUNESP · 2025 · Prefeitura de Itatiba-SP · Dentista" (ou "Adaptada de ...").
 
 ALTER TABLE questoes
