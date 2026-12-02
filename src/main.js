@@ -40,7 +40,15 @@ const ICON = {
   card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
   pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
-  send: '<path d="M12 19V5M5 12l7-7 7 7"/>'
+  send: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>'
 };
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 
@@ -810,30 +818,80 @@ V.admin = () => {
 const auth = $('#auth');
 function telaAuth(modoA, msg = '', tokenReset = '') {
   document.body.classList.add('deslogado');
-  const titulo = { entrar: 'Entrar', cadastro: 'Criar conta grátis', esqueci: 'Esqueci a senha', redefinir: 'Nova senha' }[modoA];
+  const titulo = { entrar: 'Login', cadastro: 'Criar conta grátis', esqueci: 'Esqueci a senha', redefinir: 'Nova senha' }[modoA];
   const campos = {
-    entrar: `<label class="f">E-mail<input type="email" name="email" required autocomplete="email"></label><label class="f">Senha<input type="password" name="senha" required autocomplete="current-password"></label>`,
-    cadastro: `<label class="f">Nome<input type="text" name="nome" required maxlength="120" autocomplete="name"></label><label class="f">E-mail<input type="email" name="email" required autocomplete="email"></label><label class="f">Senha (mínimo 6)<input type="password" name="senha" required minlength="6" autocomplete="new-password"></label><label class="f">Objetivo<select name="objetivo"><option value="">Escolha</option>${OBJETIVOS.map(o => `<option>${o}</option>`).join('')}</select></label>`,
-    esqueci: `<p class="mut">Enviamos um link para criar uma nova senha.</p><label class="f">E-mail<input type="email" name="email" required autocomplete="email"></label>`,
-    redefinir: `<label class="f">Nova senha (mínimo 6)<input type="password" name="senha" required minlength="6" autocomplete="new-password"></label><input type="hidden" name="token" value="${esc(tokenReset)}">`
+    entrar: campoLg('E-mail', 'mail', 'type="email" name="email" required autocomplete="email" placeholder="seu@email.com"') + campoLg('Senha', 'lock', 'type="password" name="senha" required autocomplete="current-password" placeholder="••••••••"', true),
+    cadastro: campoLg('Nome', 'user', 'type="text" name="nome" required maxlength="120" autocomplete="name" placeholder="seu nome"') + campoLg('E-mail', 'mail', 'type="email" name="email" required autocomplete="email" placeholder="seu@email.com"') + campoLg('Senha (mínimo 6)', 'lock', 'type="password" name="senha" required minlength="6" autocomplete="new-password" placeholder="••••••••"', true)
+      + `<div class="lg-campo"><span class="lg-rot">Objetivo</span><select name="objetivo" aria-label="Objetivo"><option value="">Escolha</option>${OBJETIVOS.map(o => `<option>${o}</option>`).join('')}</select></div>`,
+    esqueci: campoLg('E-mail', 'mail', 'type="email" name="email" required autocomplete="email" placeholder="seu@email.com"'),
+    redefinir: campoLg('Nova senha (mínimo 6)', 'lock', 'type="password" name="senha" required minlength="6" autocomplete="new-password" placeholder="••••••••"', true) + `<input type="hidden" name="token" value="${esc(tokenReset)}">`
   }[modoA];
   const botao = { entrar: 'Entrar', cadastro: 'Criar conta', esqueci: 'Enviar link', redefinir: 'Salvar nova senha' }[modoA];
-  auth.innerHTML = `<div class="auth-marca"><a class="logo" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3C4.5 3 3 5 3 8c0 3 1.5 5 2 8 .4 2.5 1 5 2.5 5 1.6 0 1.6-5 4.5-5s2.9 5 4.5 5c1.5 0 2.1-2.5 2.5-5 .5-3 2-5 2-8 0-3-1.5-5-4-5-2 0-3 1-5 1S9 3 7 3z"/></svg><span>Esmalte</span></a>
-    <h1>Estude odontologia com método.</h1>
-    <ul><li>Questões comentadas alternativa por alternativa</li><li>Flashcards com repetição espaçada</li><li>Simulados, resumos e cronograma até a prova</li><li>Cúspide, a tutora com IA</li></ul></div>
-  <div class="auth-form"><form class="card grid" style="gap:14px" data-form="auth" data-modo="${modoA}"><h2>${titulo}</h2>${msg ? `<p role="status" class="auth-msg">${esc(msg)}</p>` : ''}${campos}<button class="btn pri" style="width:100%">${botao}</button>
-    <div class="row" style="justify-content:space-between">${modoA === 'entrar' ? '<button type="button" class="btn ghost sm" data-act="auth" data-m="cadastro">Criar conta</button><button type="button" class="btn ghost sm" data-act="auth" data-m="esqueci">Esqueci a senha</button>' : '<button type="button" class="btn ghost sm" data-act="auth" data-m="entrar">Já tenho conta</button>'}</div></form>
-    <p class="small" style="text-align:center;margin-top:12px">BMsoft · versão ${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : ''}</p></div>`;
+  const sub = {
+    entrar: 'Entre com o e-mail e a senha da sua conta Esmalte.',
+    cadastro: 'Crie sua conta e comece com 14 dias de acesso completo.',
+    esqueci: 'Informe o e-mail da conta para receber o link de nova senha.',
+    redefinir: 'Escolha a nova senha da sua conta.'
+  }[modoA];
+  const escuro = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+  const lembrado = lerEmailLembrado();
+  const marca = `<div class="lg-marca"><span class="lg-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3C4.5 3 3 5 3 8c0 3 1.5 5 2 8 .4 2.5 1 5 2.5 5 1.6 0 1.6-5 4.5-5s2.9 5 4.5 5c1.5 0 2.1-2.5 2.5-5 .5-3 2-5 2-8 0-3-1.5-5-4-5-2 0-3 1-5 1S9 3 7 3z"/></svg></span><span>Esmalte</span></div>`;
+  auth.innerHTML = `<div class="lg-esq">
+      <div class="lg-fundo" aria-hidden="true"><svg viewBox="0 0 380 470">
+        <!-- Estudo e memória: pilha de flashcards; odontologia: o dente; brilhos = lembrar/aprender -->
+        <g opacity=".45"><rect x="40" y="250" width="230" height="150" rx="18" transform="rotate(-14 155 325)"/></g>
+        <g opacity=".6"><rect x="70" y="262" width="230" height="150" rx="18" transform="rotate(-5 185 337)"/></g>
+        <g opacity=".75"><rect x="100" y="272" width="230" height="150" rx="18" transform="rotate(5 215 347)"/>
+          <rect x="128" y="312" width="120" height="12" rx="6" fill="var(--bg)" opacity=".7" transform="rotate(5 215 347)"/><rect x="128" y="336" width="170" height="10" rx="5" fill="var(--bg)" opacity=".5" transform="rotate(5 215 347)"/><rect x="128" y="356" width="140" height="10" rx="5" fill="var(--bg)" opacity=".5" transform="rotate(5 215 347)"/></g>
+        <path transform="translate(72 18) scale(11)" d="M7 3C4.5 3 3 5 3 8c0 3 1.5 5 2 8 .4 2.5 1 5 2.5 5 1.6 0 1.6-5 4.5-5s2.9 5 4.5 5c1.5 0 2.1-2.5 2.5-5 .5-3 2-5 2-8 0-3-1.5-5-4-5-2 0-3 1-5 1S9 3 7 3z" opacity=".95"/>
+        <path transform="translate(300 40) scale(2.6)" d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z" opacity=".8"/>
+        <path transform="translate(30 150) scale(1.6)" d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z" opacity=".6"/>
+        <path transform="translate(320 200) scale(1.2)" d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z" opacity=".5"/>
+      </svg><i class="b1"></i><i class="b2"></i></div>
+      ${marca}
+      <div class="lg-chamada"><h1>Estudos de<br><span>Odontologia</span></h1><p>Questões comentadas, flashcards, simulados, resumos e a Cúspide, tutora com IA.</p></div>
+    </div>
+    <div class="lg-dir">
+      <button type="button" class="lg-tema" data-act="lgtema" title="${escuro ? 'Ativar modo claro' : 'Ativar modo escuro'}" aria-label="${escuro ? 'Ativar modo claro' : 'Ativar modo escuro'}">${ic(escuro ? 'sun' : 'moon')}</button>
+      <div class="lg-caixa">
+        <div class="lg-marca-cel">${marca}</div>
+        <h2>${titulo}</h2><p class="lg-sub">${sub}</p>
+        ${msg ? `<p role="status" class="auth-msg">${esc(msg)}</p>` : ''}
+        <form class="lg-form" data-form="auth" data-modo="${modoA}">${campos}
+          ${modoA === 'entrar' ? `<div class="lg-lembrar"><label class="tgl lg-tgl" title="Já traz o e-mail preenchido no próximo acesso"><input type="checkbox" role="switch" name="lembrar" ${lembrado ? 'checked' : ''}>Lembrar neste dispositivo</label>${lembrado ? '<button type="button" class="lg-link" data-act="lglimpa" title="Apaga o e-mail guardado neste navegador">Limpar</button>' : ''}</div><div class="lg-conf" id="lgconf" hidden><span>Apagar o e-mail guardado neste navegador?</span><button type="button" class="btn sm" style="color:var(--err)" data-act="lglimpaok">Limpar</button><button type="button" class="btn sm" data-act="lglimpano">Cancelar</button></div>` : ''}
+          <button class="lg-btn"><span>${botao}</span>${ic('arrow')}</button>
+        </form>
+        <div class="lg-links">${modoA === 'entrar' ? '<button type="button" class="lg-link" data-act="auth" data-m="cadastro">Criar conta grátis</button><button type="button" class="lg-link" data-act="auth" data-m="esqueci">Esqueci a senha</button>' : '<button type="button" class="lg-link" data-act="auth" data-m="entrar">← Voltar para o login</button>'}</div>
+        <div class="lg-rodape"><span>versão ${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : ''} · © ${new Date().getFullYear()}</span></div>
+      </div>
+    </div>`;
   auth.hidden = false;
-  const f = $('input', auth); if (f) f.focus();
+  if (modoA === 'entrar' && lembrado) $('input[name=email]', auth).value = lembrado;
+  // Foco no primeiro campo vazio (com e-mail lembrado, já vai para a senha)
+  const f = $$('input:not([type=hidden]):not([type=checkbox])', auth).find(i => !i.value); if (f) f.focus();
+}
+// Campo do login: rótulo em cima, ícone à esquerda e (na senha) o olho para mostrar
+const campoLg = (rot, icone, attrs, senha) => `<div class="lg-campo"><span class="lg-rot">${rot}</span><div class="lg-in">${ic(icone)}<input ${attrs} aria-label="${rot}" onfocus="this.select()">${senha ? `<button type="button" class="lg-olho" data-act="lgolho" tabindex="-1" title="Mostrar a senha" aria-label="Mostrar a senha">${ic('eye')}</button>` : ''}</div></div>`;
+const EMAIL_KEY = 'esmalte-email';
+function lerEmailLembrado() { try { return localStorage.getItem(EMAIL_KEY) || ''; } catch (e) { return ''; } }
+// Erro de ação: aviso flutuante no canto inferior direito, por cima de tudo; fecha no X ou em 10 s
+function avisoErro(t) {
+  let pilha = $('#avisos'); if (!pilha) { pilha = document.createElement('div'); pilha.id = 'avisos'; document.body.appendChild(pilha); }
+  const el = document.createElement('div'); el.className = 'aviso erro'; el.setAttribute('role', 'alert');
+  el.innerHTML = `<span>${esc(t)}</span><button type="button" aria-label="Fechar" title="Fechar">${ic('x')}</button>`;
+  const fecha = () => el.remove(); $('button', el).onclick = fecha; setTimeout(fecha, 10000);
+  pilha.appendChild(el);
 }
 async function enviarAuth(f) {
-  const modoA = f.dataset.modo, fd = Object.fromEntries(new FormData(f)), bt = $('button.pri', f);
-  bt.disabled = true;
+  const modoA = f.dataset.modo, fd = Object.fromEntries(new FormData(f)), bt = $('.lg-btn', f);
+  const lembrar = fd.lembrar === 'on'; delete fd.lembrar;
+  bt.disabled = true; bt.classList.add('busy');
   try {
     if (modoA === 'entrar') {
       const r = await api('/login', { method: 'POST', body: fd });
       token = r.token; try { localStorage.setItem(TOKEN_KEY, token); } catch (e) { /* ignora */ }
+      // Só guarda o e-mail (nunca a senha) depois de um login válido
+      try { lembrar ? localStorage.setItem(EMAIL_KEY, fd.email.trim()) : localStorage.removeItem(EMAIL_KEY); } catch (e) { /* ignora */ }
       await entrarNoApp(r.aluno);
     } else if (modoA === 'cadastro') {
       const r = await api('/cadastro', { method: 'POST', body: fd });
@@ -848,8 +906,7 @@ async function enviarAuth(f) {
       telaAuth('entrar', 'Senha alterada. Entre com a nova senha.');
     }
   } catch (e) {
-    let m = $('.auth-msg', f); if (!m) { m = document.createElement('p'); m.className = 'auth-msg'; m.setAttribute('role', 'status'); $('h2', f).after(m); }
-    m.textContent = e.message; m.classList.add('erro'); bt.disabled = false;
+    avisoErro(e.message || 'Não foi possível conectar ao servidor.'); bt.disabled = false; bt.classList.remove('busy');
   }
 }
 
@@ -940,6 +997,11 @@ const ACT = {
   copiarprog: async () => { try { await navigator.clipboard.writeText(JSON.stringify(st)); toast('Progresso copiado.'); } catch (e) { toast('Não foi possível copiar.'); } },
   sair: () => { $('#sheet').hidden = true; push(); sair('Você saiu da sua conta.'); },
   auth: b => telaAuth(b.dataset.m),
+  lgolho: b => { const i = b.previousElementSibling, ver = i.type === 'password'; i.type = ver ? 'text' : 'password'; b.innerHTML = ic(ver ? 'eyeoff' : 'eye'); b.title = ver ? 'Esconder a senha' : 'Mostrar a senha'; b.setAttribute('aria-label', b.title); },
+  lgtema: () => { const v = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = v; try { localStorage.setItem('tema', v); } catch (e) { /* ignora */ } const b = $('.lg-tema'); b.innerHTML = ic(v === 'dark' ? 'sun' : 'moon'); b.title = v === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'; b.setAttribute('aria-label', b.title); },
+  lglimpa: () => { $('#lgconf').hidden = false; },
+  lglimpano: () => { $('#lgconf').hidden = true; },
+  lglimpaok: () => { try { localStorage.removeItem(EMAIL_KEY); } catch (e) { /* ignora */ } telaAuth('entrar'); },
   admaba: b => { ui.rev.aba = b.dataset.v; render(); },
   admrecarrega: () => { ui.imp.resumo = null; ui.rev.lista = null; render(); },
   assatualiza: () => { ui.ass.dados = null; render(); },
