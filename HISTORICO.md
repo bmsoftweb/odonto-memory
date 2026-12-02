@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.1.9 — 02/12/2026
+- Cúspide: depois de cada resposta, mostra até 3 questões do banco sobre o mesmo assunto (busca pelas palavras da pergunta e da resposta); clicar abre a resolução dessas questões.
+
 ## 0.1.8 — 01/12/2026
 - Card "Comentário" das questões em azul claro (antes rosado, que lembrava erro), com versão para o tema escuro.
 

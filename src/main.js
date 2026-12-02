@@ -564,7 +564,7 @@ V.assistente = () => {
   const sug = ['Explique a classificação de Kennedy com exemplos', 'Diferença entre cisto dentígero e queratocisto', 'Como calcular a dose máxima de articaína?', 'Crie 3 perguntas rápidas de endodontia'];
   main.innerHTML = `<div class="head"><div><h1>Cúspide IA</h1><p>Pergunte qualquer coisa de odontologia. Confira condutas clínicas em fontes oficiais.</p></div>${A.msgs.length ? '<button type="button" class="btn ghost sm" data-act="ianova">Nova conversa</button>' : ''}</div>
   <div class="chat">${A.ctx ? `<div class="expl small"><b>Contexto:</b> ${esc(A.ctx.slice(0, 220))}${A.ctx.length > 220 ? '…' : ''}</div>` : ''}
-    <div class="msgs" id="msgs">${A.msgs.map((m, k) => m.gq ? genqHTML(m, k) : `<div class="msg ${m.r} ${m.wait ? 'wait' : ''}">${esc(m.t || (m.wait ? 'Pensando…' : ''))}</div>`).join('')}</div>
+    <div class="msgs" id="msgs">${A.msgs.map((m, k) => m.gq ? genqHTML(m, k) : `<div class="msg ${m.r} ${m.wait ? 'wait' : ''}">${esc(m.t || (m.wait ? 'Pensando…' : ''))}</div>${relHTML(m, k)}`).join('')}</div>
     ${A.msgs.length ? '' : `<div class="row">${sug.map(s => `<button type="button" class="chip" data-act="iasug">${esc(s)}</button>`).join('')}</div>`}
     <form class="compose" data-form="ia"><div class="caixa"><textarea name="t" id="iain" rows="1" placeholder="Escreva sua dúvida (Enter envia, Shift+Enter quebra a linha)" maxlength="4000" ${A.busy ? 'disabled' : ''}></textarea><button class="enviar" title="Enviar" aria-label="Enviar" ${A.busy ? 'disabled' : ''}>${ic('send')}</button></div></form>
   </div>`;
@@ -580,9 +580,36 @@ async function iaEnvia(texto) {
   const mensagens = A.msgs.filter(m => !m.gq && !m.wait && m.t).map(m => ({ role: m.r === 'u' ? 'user' : 'assistant', content: m.t }));
   const alvo = { r: 'a', t: '', wait: true }; A.msgs.push(alvo); A.busy = true;
   if (cur !== 'assistente') location.hash = 'assistente'; else render();
-  try { alvo.t = (await api('/ia/chat', { method: 'POST', body: { mensagens, contexto: A.ctx || undefined } })).texto; }
+  try { alvo.t = (await api('/ia/chat', { method: 'POST', body: { mensagens, contexto: A.ctx || undefined } })).texto; alvo.rel = qRelacionadas(texto, alvo.t); }
   catch (e) { alvo.t = e.message || 'Não consegui responder agora. Tente de novo.'; alvo.erro = true; }
   alvo.wait = false; A.busy = false; if (cur === 'assistente') render();
+}
+// Questões do banco sobre o assunto da conversa: palavras da pergunta pesam 3, as da resposta 1.
+// ponytail: busca por palavras (sem sinônimos nem embeddings); trocar por busca semântica se errar muito.
+const PARADAS = new Set('para pela pelo pelos pelas como qual quais quando onde porque entre sobre explique explica diferenca crie criar perguntas rapidas exemplos exemplo calcular calculo maxima maximo esta este essa esse isso isto sendo cada mais menos muito muita tambem pode podem deve devem seja sejam fazer feito questao questoes alternativa alternativas correta incorreta resposta paciente tratamento caso uma umas uns dos das nos nas aos com sem que ser sao tem hoje voce por mas sua seu ele ela ate era foi via tipo tipos'.split(' '));
+const semAcento = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const termos = s => [...new Set(semAcento(s).match(/[a-z0-9]{3,}/g) || [])].filter(t => !PARADAS.has(t)).map(t => t.length > 5 ? t.replace(/s$/, '') : t);
+function qRelacionadas(pergunta, resposta, max = 3) {
+  const tp = termos(pergunta), tr = termos(resposta).filter(t => !tp.includes(t)).slice(0, 40);
+  if (!tp.length && !tr.length) return [];
+  // Siglas e palavras curtas (SUS, ATM, dor) só valem como palavra inteira
+  const teste = t => t.length <= 4 ? (re => s => re.test(s))(new RegExp('\\b' + t + '\\b')) : s => s.includes(t);
+  const fp = tp.map(teste), fr = tr.map(teste);
+  const notas = [];
+  for (const q of QS()) {
+    const txt = semAcento(disc(q.disc).nome + ' ' + q.assunto + ' ' + semImg(q.enunciado) + ' ' + q.alts.join(' '));
+    let n = 0, daPergunta = 0;
+    for (const f of fp) if (f(txt)) { n += 3; daPergunta++; }
+    for (const f of fr) if (f(txt)) n += 1;
+    // Precisa bater com a pergunta (ou com várias palavras da resposta, quando a pergunta é vaga)
+    if ((daPergunta && n >= 3) || (!tp.length && n >= 4)) notas.push([n, q.id]);
+  }
+  return notas.sort((a, b) => b[0] - a[0]).slice(0, max).map(x => x[1]);
+}
+function relHTML(m, k) {
+  const l = (m.rel || []).map(qById).filter(Boolean);
+  if (!l.length) return '';
+  return `<div class="rel"><b class="small">Questões sobre o assunto</b>${l.map((q, i) => `<button type="button" class="qrow" data-act="iarel" data-m="${k}" data-i="${i}"><i class="dot" style="background:${disc(q.disc).cor}"></i><span><span class="t">${esc(semImg(q.enunciado))}</span><span class="small">${esc(disc(q.disc).nome)} · ${esc(q.assunto)}${q.fonte && q.fonte.banca ? ` · ${esc(q.fonte.banca)}${q.fonte.ano ? ' ' + q.fonte.ano : ''}` : ''}</span></span></button>`).join('')}</div>`;
 }
 async function iaSimilar(q) {
   const A = ui.ia; if (!iaOn || A.busy) return;
@@ -905,6 +932,7 @@ const ACT = {
     else { const d = dueCards(); if (d.length) iniciaFc(shuffle(d), 'srs'); else { location.hash = 'flashcards'; toast('Nenhum card vencido hoje. Estude um baralho novo.'); } }
   },
   iasug: b => iaEnvia(b.textContent),
+  iarel: b => { const ids = (ui.ia.msgs[+b.dataset.m]?.rel || []).filter(qById); if (ids.length) iniciaQ(ids, +b.dataset.i); },
   ianova: () => { ui.ia = { msgs: [], busy: false, ctx: null, discCtx: '' }; render(); },
   gqresp: b => { const m = ui.ia.msgs[+b.dataset.m]; if (m && m.ans === null) { m.ans = +b.dataset.i; render(); } },
   gqsalva: b => { const m = ui.ia.msgs[+b.dataset.m]; if (!m || m.salva) return; st.imp.questoes.push({ id: 'ia-' + Date.now().toString(36), disc: ui.ia.discCtx || 'outros', assunto: 'Gerada pela IA', nivel: 'IA', dif: 2, enunciado: m.gq.enunciado, alts: m.gq.alternativas, correta: m.gq.correta, coment: [], explicacao: m.gq.explicacao }); m.salva = true; save(); render(); toast('Questão salva no banco (nível "IA").'); },
