@@ -173,7 +173,7 @@ function toast(t) { let el = $('#toast'); if (!el) { el = document.createElement
 const main = $('#main');
 let cur = 'inicio';
 const novoUi = () => ({
-  q: { f: { disc: '', nivel: '', dif: '', status: '', busca: '' }, ses: null, menu: false },
+  q: { f: { disc: '', nivel: '', dif: '', status: '', busca: '' }, ses: null, menu: false, pagina: 1, por: 20 },
   sim: { cfg: { discs: [], n: 10, tempo: true }, run: null, res: null, conf: false },
   fc: { ses: null, disc: '', busca: '', edit: null, conf: false },
   res: { open: null, disc: '' },
@@ -258,6 +258,7 @@ function filtra(f) {
     if (f.ano && String((q.fonte || {}).ano) !== f.ano) return false;
     const r = st.resp[q.id];
     if (f.status === 'novas' && r) return false;
+    if (f.status === 'respondidas' && !r) return false;
     if (f.status === 'erradas' && !(r && !r.ok)) return false;
     if (f.status === 'acertadas' && !(r && r.ok)) return false;
     if (f.status && f.status.startsWith('cad:') && !(st.cad[f.status.slice(4)] || []).includes(q.id)) return false;
@@ -272,10 +273,15 @@ const opcoes = (lista, sel) => [...new Set(lista.filter(Boolean).map(String))].s
 const stTag = q => { const r = st.resp[q.id]; return !r ? '<span class="st new">Nova</span>' : r.ok ? '<span class="st ok">Acertou</span>' : '<span class="st err">Errou</span>'; };
 const DIFS = { 1: 'Fácil', 2: 'Média', 3: 'Difícil' };
 function listaQ() {
-  const l = filtra(ui.q.f);
+  const l = filtra(ui.q.f), Q = ui.q, pags = Math.max(1, Math.ceil(l.length / Q.por));
+  Q.pagina = Math.min(Math.max(1, Q.pagina), pags);
   $('#qcount').textContent = l.length + (l.length === 1 ? ' questão' : ' questões');
   $('#qgo').disabled = $('#qrand').disabled = !l.length;
-  $('#qres').innerHTML = l.length ? l.map(q => `<button type="button" class="qrow" data-act="abrirq" data-id="${esc(q.id)}"><i class="dot" style="background:${disc(q.disc).cor}"></i><span><span class="t">${esc(semImg(q.enunciado))}</span><span class="small">${esc(disc(q.disc).nome)} · ${esc(q.assunto)} · ${esc(q.nivel)}${q.fonte && q.fonte.banca ? ` · ${esc(q.fonte.banca)}${q.fonte.ano ? ' ' + q.fonte.ano : ''}` : ''}</span></span>${stTag(q)}</button>`).join('') : '<div class="empty">Nenhuma questão com esses filtros.</div>';
+  // Só a página atual vai para a tela; "Resolver" continua valendo para todas as filtradas
+  $('#qpag').innerHTML = l.length > 20 ? `<span class="small">Página ${Q.pagina} de ${pags}</span><span class="sp"></span>
+    <select data-chg="qpor" aria-label="Por página" style="width:auto">${[20, 50, 100].map(n => `<option value="${n}" ${n === Q.por ? 'selected' : ''}>${n} por página</option>`).join('')}</select>
+    <button type="button" class="btn sm" data-act="qpag" data-d="-1" ${Q.pagina <= 1 ? 'disabled' : ''}>${ic('back')}Anterior</button><button type="button" class="btn sm" data-act="qpag" data-d="1" ${Q.pagina >= pags ? 'disabled' : ''}>Próxima${ic('next')}</button>` : '';
+  $('#qres').innerHTML = l.length ? l.slice((Q.pagina - 1) * Q.por, Q.pagina * Q.por).map(q => `<button type="button" class="qrow" data-act="abrirq" data-id="${esc(q.id)}"><i class="dot" style="background:${disc(q.disc).cor}"></i><span><span class="t">${esc(semImg(q.enunciado))}</span><span class="small">${esc(disc(q.disc).nome)} · ${esc(q.assunto)} · ${esc(q.nivel)}${q.fonte && q.fonte.banca ? ` · ${esc(q.fonte.banca)}${q.fonte.ano ? ' ' + q.fonte.ano : ''}` : ''}</span></span>${stTag(q)}</button>`).join('') : '<div class="empty">Nenhuma questão com esses filtros.</div>';
 }
 V.questoes = () => {
   if (ui.q.ses) return ui.q.ses.fim ? fimSessao() : solver();
@@ -292,11 +298,12 @@ V.questoes = () => {
     ${bancas ? `<label class="f">Banca<select data-f="banca"><option value="">Todas</option>${bancas}</select></label>` : ''}
     ${anos ? `<label class="f">Ano<select data-f="ano"><option value="">Todos</option>${anos}</select></label>` : ''}
     <label class="f">Dificuldade<select data-f="dif"><option value="">Todas</option>${[1, 2, 3].map(n => `<option value="${n}" ${f.dif === String(n) ? 'selected' : ''}>${DIFS[n]}</option>`).join('')}</select></label>
-    <label class="f">Status<select data-f="status"><option value="">Todas</option><option value="novas" ${f.status === 'novas' ? 'selected' : ''}>Não respondidas</option><option value="erradas" ${f.status === 'erradas' ? 'selected' : ''}>Errei</option><option value="acertadas" ${f.status === 'acertadas' ? 'selected' : ''}>Acertei</option>${cads.map(c => `<option value="cad:${esc(c)}" ${f.status === 'cad:' + c ? 'selected' : ''}>Caderno: ${esc(c)}</option>`).join('')}</select></label>
+    <label class="f">Status<select data-f="status"><option value="">Todas</option><option value="novas" ${f.status === 'novas' ? 'selected' : ''}>Não respondidas</option><option value="respondidas" ${f.status === 'respondidas' ? 'selected' : ''}>Respondidas</option><option value="erradas" ${f.status === 'erradas' ? 'selected' : ''}>Errei</option><option value="acertadas" ${f.status === 'acertadas' ? 'selected' : ''}>Acertei</option>${cads.map(c => `<option value="cad:${esc(c)}" ${f.status === 'cad:' + c ? 'selected' : ''}>Caderno: ${esc(c)}</option>`).join('')}</select></label>
     <label class="f">Buscar<input type="search" data-f="busca" value="${esc(f.busca)}" placeholder="Palavra no enunciado"></label>
   </div>
   <div class="row" style="margin-bottom:14px"><b id="qcount"></b><span class="sp"></span><button type="button" class="btn" id="qrand" data-act="qrand">Ordem aleatória</button><button type="button" class="btn pri" id="qgo" data-act="qgo">Resolver em sequência</button></div>
   <div class="qlist" id="qres"></div>
+  <div class="row" id="qpag" style="margin-top:12px"></div>
   <section class="sec"><h2>Cadernos</h2><p class="mut" style="margin:6px 0 12px">Listas suas de questões para revisar depois. Adicione pelo marcador dentro da questão.</p>
     <div class="row">${cads.map(c => `<button type="button" class="chip" data-act="vercad" data-n="${esc(c)}">${ic('mark')}${esc(c)} <b>${(st.cad[c] || []).length}</b></button>`).join('')}</div>
     <form class="row" style="margin-top:12px;max-width:460px" data-form="novocad"><input type="text" name="n" placeholder="Nome do novo caderno" maxlength="40" required style="flex:1"><button class="btn">Criar</button></form>
@@ -492,7 +499,7 @@ V.desempenho = () => {
   const dias = []; for (let i = 27; i >= 0; i--) { const d = somaDias(hoje(), -i), a = st.ativ[d] || {}, v = (a.q || 0) + (a.c || 0); dias.push({ d, v }); }
   const lv = v => v === 0 ? '' : v < 10 ? 'l1' : v < 30 ? 'l2' : 'l3';
   main.innerHTML = `<div class="head"><div><h1>Desempenho</h1><p>${g.n ? `Você acerta ${g.acc}% das ${g.n} questões que já respondeu.` : 'Responda questões e revise flashcards para ver sua evolução aqui.'}</p></div></div>
-  <div class="kpis"><div class="kpi"><b>${g.n}</b><span>questões respondidas</span></div><div class="kpi"><b>${g.acc}%</b><span>de acerto (última tentativa)</span></div><div class="kpi"><b>${tq}</b><span>revisões de flashcard</span></div><div class="kpi"><b>${ret.c ? ret.p + '%' : '—'}</b><span>retenção em 30 dias</span></div><div class="kpi"><b>${sequencia()}</b><span>dias seguidos</span></div></div>
+  <div class="kpis"><button type="button" class="kpi link" data-act="verresp" title="Ver as questões que você respondeu"><b>${g.n}</b><span>questões respondidas ›</span></button><div class="kpi"><b>${g.acc}%</b><span>de acerto (última tentativa)</span></div><div class="kpi"><b>${tq}</b><span>revisões de flashcard</span></div><div class="kpi"><b>${ret.c ? ret.p + '%' : '—'}</b><span>retenção em 30 dias</span></div><div class="kpi"><b>${sequencia()}</b><span>dias seguidos</span></div></div>
   <section class="sec grid g2">
     <div class="card"><h2 style="margin-bottom:10px">Acerto por disciplina</h2>${pd.length ? pd.map(x => `<div class="brow"><span class="tag"><i class="dot" style="background:${disc(x.id).cor}"></i>${esc(disc(x.id).nome)}</span><div class="bar"><i style="width:${x.acc}%;background:${x.acc >= 70 ? 'var(--ok)' : x.acc >= 50 ? 'var(--acc)' : 'var(--err)'}"></i></div><span class="n">${x.acc}% <span class="small">(${x.n})</span></span></div>`).join('') : '<p class="mut">Sem respostas ainda.</p>'}</div>
     <div class="card"><h2 style="margin-bottom:10px">Últimos 28 dias</h2><div class="heat">${dias.map(x => `<i class="${lv(x.v)}" title="${dCurta(x.d)}: ${x.v} atividades"></i>`).join('')}</div><p class="small" style="margin-top:10px">Cada quadrado é um dia; mais escuro = mais questões e cards.</p>
@@ -947,6 +954,8 @@ const ACT = {
   treinar: b => { const d = b.dataset.d; const l = QS().filter(q => q.disc === d); const ord = l.filter(q => !st.resp[q.id]).concat(l.filter(q => st.resp[q.id] && !st.resp[q.id].ok), l.filter(q => st.resp[q.id] && st.resp[q.id].ok)); ui.q.f = { disc: d, nivel: '', dif: '', status: '', busca: '' }; iniciaQ(ord.map(q => q.id)); },
   pil: b => { pilIni = +b.dataset.i; },
   abrirq: b => { const l = filtra(ui.q.f).map(q => q.id); iniciaQ(l, Math.max(0, l.indexOf(b.dataset.id))); },
+  verresp: () => { ui.q.f = { disc: '', nivel: '', dif: '', status: 'respondidas', busca: '' }; ui.q.pagina = 1; ui.q.ses = null; location.hash = 'questoes'; },
+  qpag: b => { ui.q.pagina += Number(b.dataset.d); listaQ(); $('#qcount').scrollIntoView({ block: 'center' }); },
   qgo: () => iniciaQ(filtra(ui.q.f).map(q => q.id)),
   qrand: () => iniciaQ(shuffle(filtra(ui.q.f).map(q => q.id))),
   vercad: b => { ui.q.f = { disc: '', nivel: '', dif: '', status: 'cad:' + b.dataset.n, busca: '' }; render(); },
@@ -1153,6 +1162,7 @@ document.addEventListener('change', e => {
   const c = e.target.dataset.chg, U = ui.alu;
   if (c === 'alusit') { U.sit = e.target.value; U.pagina = 1; carregaAlu(); }
   else if (c === 'aluperfil') { U.perfil = e.target.value; U.pagina = 1; carregaAlu(); }
+  else if (c === 'qpor') { ui.q.por = Number(e.target.value); ui.q.pagina = 1; listaQ(); }
   else if (c === 'alupor') { U.por = Number(e.target.value); U.pagina = 1; carregaAlu(); }
   else if (c === 'revpor') { ui.rev.por = Number(e.target.value); ui.rev.pagina = 1; ui.rev.lista = null; render(); }
 });
@@ -1176,13 +1186,13 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.dataset.f === 'busca') { ui.q.f.busca = t.value; listaQ(); }
+  if (t.dataset.f === 'busca') { ui.q.f.busca = t.value; ui.q.pagina = 1; listaQ(); }
   if (t.id === 'asscpf') { const d = t.value.replace(/\D/g, '').slice(0, 11); t.value = d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2'); }
   if (t.dataset.chg === 'fcbusca') { ui.fc.busca = t.value; const pos = t.selectionStart; render(); const n = $('[data-chg="fcbusca"]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
 });
 document.addEventListener('change', e => {
   const t = e.target, c = t.dataset.chg;
-  if (t.dataset.f && t.dataset.f !== 'busca') { ui.q.f[t.dataset.f] = t.value; listaQ(); return; }
+  if (t.dataset.f && t.dataset.f !== 'busca') { ui.q.f[t.dataset.f] = t.value; ui.q.pagina = 1; listaQ(); return; }
   if (t.form && t.form.dataset.form === 'plano' && ui.cr.cfg && t.name) { ui.cr.cfg[t.name] = t.name === 'horas' ? +t.value : t.value; return; }
   if (c === 'meta') { st.meta = +t.value; save(); render(); }
   else if (c === 'cad') { const n = t.dataset.n, id = sesQ().ids[sesQ().i], l = st.cad[n] || (st.cad[n] = []); if (t.checked) { if (!l.includes(id)) l.push(id); } else st.cad[n] = l.filter(x => x !== id); save(); }

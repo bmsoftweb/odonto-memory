@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 0.1.16 — 02/12/2026
+- Banco de questões paginado (20, 50 ou 100 por página, com Anterior/Próxima); filtros e busca voltam para a página 1 e "Resolver" continua valendo para todas as filtradas.
+- Desempenho: o quadro "questões respondidas" abre o banco de questões só com as que o aluno respondeu; novo status "Respondidas" no filtro.
+
 ## 0.1.15 — 02/12/2026
 - Administração: card "On-line agora" na aba Geral com quem está usando o app (atividade nos últimos 3 minutos): nome, e-mail, perfil, acesso e última atividade; atualiza sozinho a cada minuto.
 - O app aberto manda um sinal de atividade por minuto; o "último acesso" dos usuários e o indicador "ativos em 7 dias" passam a contar o uso do app, não só o login.
