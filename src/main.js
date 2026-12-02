@@ -181,7 +181,7 @@ const novoUi = () => ({
   ia: { msgs: [], busy: false, ctx: null, discCtx: '' },
   imp: { msg: '', conf: '', resumo: null, carregando: false, importando: false, msgPerfil: '', msgSenha: '' },
   aut: { lista: null, carregando: false, filtro: '', edit: null, conf: false, salvando: false },
-  rev: { lista: null, total: 0, pagina: 1, por: 20, carregando: false, abre: '', recusa: '', usu: null, busca: '', aba: 'geral' },
+  rev: { lista: null, total: 0, pagina: 1, por: 20, carregando: false, abre: '', recusa: '', usu: null, busca: '', aba: 'geral', online: null },
   ass: { dados: null, carregando: false, conf: false, enviando: '' },
   alu: { dados: null, carregando: false, busca: '', sit: 'ativos', perfil: '', por: 20, pagina: 1, sel: '', edit: null, conf: '' }
 });
@@ -775,12 +775,24 @@ function carregaRev() {
     .finally(() => { RV.carregando = false; if (cur === 'admin') render(); });
 }
 const EXEMPLO = JSON.stringify({ disciplinas: [{ id: 'endo', nome: 'Endodontia', cor: '#c0392b' }], questoes: [{ id: 'endo-0100', disc: 'endo', assunto: 'Irrigação', nivel: 'Graduação', dif: 2, enunciado: 'Texto do enunciado', alts: ['Alternativa A', 'Alternativa B', 'Alternativa C', 'Alternativa D', 'Alternativa E'], correta: 2, coment: ['Por que A está errada', '…', 'Por que C está certa', '…', '…'], explicacao: 'Comentário geral' }], decks: [{ id: 'd-endo-2', disc: 'endo', nome: 'Nome do baralho', cards: [['Frente', 'Verso']] }], resumos: [{ id: 'r-endo-2', disc: 'endo', titulo: 'Título', min: 5, intro: 'Introdução', secoes: [{ t: 'Seção', lista: ['item 1', 'item 2'] }, { t: 'Tabela', tabela: { cab: ['Coluna 1', 'Coluna 2'], linhas: [['a', 'b']] } }], macetes: ['Macete'], questoes: ['endo-0100'] }] }, null, 2);
+/* On-line agora: atividade nos últimos 3 minutos (o navegador manda um sinal por minuto) */
+function carregaOnline() {
+  ui.rev.online = ui.rev.online || [];
+  api('/admin/online').then(l => { ui.rev.online = l; const el = $('#online'); if (el) el.outerHTML = cardOnline(); }).catch(() => { /* tenta de novo no próximo minuto */ });
+}
+const haQuanto = seg => seg < 60 ? 'agora' : `há ${Math.floor(seg / 60)} min`;
+function cardOnline() {
+  const L = ui.rev.online || [];
+  return `<section class="sec card" id="online"><h2>On-line agora <span class="badge">${L.length}</span></h2><p class="small" style="margin:4px 0 10px">Usuários com o app aberto e em uso nos últimos 3 minutos. Atualiza sozinho a cada minuto.</p>
+    ${L.length ? `<table class="stack"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Acesso</th><th class="c">Última atividade</th></tr></thead><tbody>${L.map(a => `<tr><td><i class="dot on"></i>${esc(a.nome)}</td><td>${esc(a.email)}</td><td>${PERFIL_A[a.perfil]}</td><td><span class="st ${ACESSO_A[a.acesso][1]}">${ACESSO_A[a.acesso][0]}</span></td><td class="c">${haQuanto(a.seg)}</td></tr>`).join('')}</tbody></table>` : '<p class="mut">Ninguém on-line agora.</p>'}</section>`;
+}
 V.admin = () => {
   if (!aluno.admin) { location.hash = 'inicio'; return; }
   const I = ui.imp, R = I.resumo;
   if (!R && !I.carregando) { I.carregando = true; api('/admin/resumo').then(r => { I.resumo = r; }).catch(e => { I.resumo = { erro: e.message }; }).finally(() => { I.carregando = false; if (cur === 'admin') render(); }); }
   const RV = ui.rev;
   if (!RV.lista && !RV.carregando) carregaRev();
+  if (!RV.online) carregaOnline();
   const k = (v, t) => `<div class="kpi"><b>${v ?? '—'}</b><span>${t}</span></div>`;
   const pags = Math.max(1, Math.ceil(RV.total / RV.por));
   const paginacao = RV.lista && RV.total > 20 ? `<div class="row" style="margin:12px 0"><span class="small">${RV.total} questões · página ${RV.pagina} de ${pags}</span><span class="sp"></span>
@@ -805,6 +817,7 @@ V.admin = () => {
   ${RV.aba === 'revisao' ? revisao : `
   ${R && R.erro ? `<div class="empty">${esc(R.erro)}</div>` : R ? `<div class="kpis sec"><a class="kpi link" href="#alunos" title="Ver e manter os usuários"><b>${R.alunos.alunos ?? '—'}</b><span>usuários cadastrados ›</span></a>${k(R.alunos.ativos7d, 'ativos em 7 dias')}${k(R.alunos.novos7d, 'novos em 7 dias')}${k(R.alunos.assinantes, 'assinantes')}${k(R.respostas.hoje, 'respostas hoje')}${k(R.respostas.respostas, 'respostas no total')}</div>
   <div class="kpis" style="margin-top:12px">${k(R.conteudo.questoes, 'questões')}${k(R.conteudo.decks, 'baralhos')}${k(R.conteudo.cards, 'flashcards')}${k(R.conteudo.resumos, 'resumos')}${k(R.conteudo.pilulas, 'pílulas')}</div>
+  ${cardOnline()}
   <section class="sec card"><h2>Questões mais difíceis</h2><p class="small" style="margin:4px 0 10px">Primeira tentativa, com 5 ou mais respostas. Acerto muito baixo pode indicar gabarito errado.</p>${R.dificeis.length ? `<table class="stack"><thead><tr><th>Questão</th><th>Assunto</th><th>Respostas</th><th>Acerto</th></tr></thead><tbody>${R.dificeis.map(d => `<tr><td>${esc(d.id)}</td><td>${esc(d.assunto)}</td><td class="num">${d.n}</td><td class="num">${d.acerto}%</td></tr>`).join('')}</tbody></table>` : '<p class="mut">Ainda sem respostas suficientes.</p>'}</section>` : '<p class="mut">Carregando…</p>'}
   ${professores}
   <div class="grid g2 sec">
@@ -1003,7 +1016,7 @@ const ACT = {
   lglimpano: () => { $('#lgconf').hidden = true; },
   lglimpaok: () => { try { localStorage.removeItem(EMAIL_KEY); } catch (e) { /* ignora */ } telaAuth('entrar'); },
   admaba: b => { ui.rev.aba = b.dataset.v; render(); },
-  admrecarrega: () => { ui.imp.resumo = null; ui.rev.lista = null; render(); },
+  admrecarrega: () => { ui.imp.resumo = null; ui.rev.lista = null; ui.rev.online = null; render(); },
   assatualiza: () => { ui.ass.dados = null; render(); },
   asscancela: () => { ui.ass.conf = true; render(); },
   asscancelano: () => { ui.ass.conf = false; render(); },
@@ -1260,6 +1273,13 @@ tick = setInterval(() => {
   if (left <= 0) { toast('Tempo esgotado. Simulado finalizado.'); simFinaliza(); return; }
   const el = $('#tmr'); if (el) { el.textContent = mmss(left); el.classList.toggle('low', left < 60000); }
 }, 1000);
+
+// Sinal de atividade a cada minuto (monitor "On-line agora"); com a Administração aberta, atualiza a lista
+setInterval(() => {
+  if (!aluno || document.visibilityState !== 'visible') return;
+  if (cur === 'admin' && ui.rev.aba === 'geral' && $('#online')) carregaOnline();
+  else api('/pulso', { method: 'POST' }).catch(() => { /* ignora */ });
+}, 60000);
 
 // Início: link de redefinição, sessão salva ou tela de entrar
 (async () => {

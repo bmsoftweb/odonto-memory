@@ -181,6 +181,8 @@ export async function exigirAluno(req: Request, res: Response, next: NextFunctio
     const [rows] = await pool.query<any[]>('SELECT id, nome, email, perfil, objetivo, ativo FROM alunos WHERE id = ?', [id]);
     if (!rows.length || !rows[0].ativo) return res.status(401).json({ error: 'Conta desativada ou inexistente. Entre novamente.' });
     res.locals.aluno = rows[0];
+    // Última atividade (monitor "on-line" da Administração); grava no máximo 1 vez por minuto
+    await pool.query('UPDATE alunos SET ultimo_acesso = NOW() WHERE id = ? AND (ultimo_acesso IS NULL OR ultimo_acesso < DATE_SUB(NOW(), INTERVAL 1 MINUTE))', [id]);
     next();
   } catch (err: any) {
     res.status(503).json({ error: `Banco indisponível (${err.code || err.message}).` });

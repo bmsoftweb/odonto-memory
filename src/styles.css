@@ -102,6 +102,7 @@ main:focus{outline:none}
 .abas button:hover{color:var(--ink)}
 .abas button[aria-selected=true]{color:var(--pri);border-bottom-color:var(--pri)}
 .dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
+#online .dot.on{background:var(--ok);margin-right:8px;box-shadow:0 0 0 3px var(--okbg)}
 .tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
 label.f{display:grid;gap:4px;font-size:12px;color:var(--mut)}
 select,input[type=email],input[type=password],input[type=text],input[type=date],input[type=number],input[type=search],textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:14.5px;color:var(--ink)}

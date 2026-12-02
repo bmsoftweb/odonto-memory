@@ -54,6 +54,18 @@ async function buscar(id: number) {
 }
 
 export function registrarRotasAlunos(app: Express) {
+  // Sinal do navegador a cada minuto (o exigirAluno já grava a atividade)
+  app.post('/api/pulso', (_req, res) => void res.json({ ok: true }));
+
+  /** Quem está on-line: atividade nos últimos 3 minutos */
+  app.get('/api/admin/online', exigirAdmin, h(async (_req, res) => {
+    const [rows] = await pool.query<any[]>(
+      `SELECT ${CAMPOS}, TIMESTAMPDIFF(SECOND, a.ultimo_acesso, NOW()) AS seg FROM alunos a
+        WHERE a.ativo = 1 AND a.ultimo_acesso >= DATE_SUB(NOW(), INTERVAL 3 MINUTE) ORDER BY a.ultimo_acesso DESC`,
+    );
+    res.json(rows.map((a) => ({ ...publico(a), seg: Number(a.seg) || 0 })));
+  }));
+
   app.get('/api/admin/alunos', exigirAdmin, h(async (req, res) => {
     const busca = String(req.query.busca || '').trim().slice(0, 100);
     const situacao = String(req.query.situacao || 'ativos');

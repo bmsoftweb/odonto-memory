@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 0.1.15 — 02/12/2026
+- Administração: card "On-line agora" na aba Geral com quem está usando o app (atividade nos últimos 3 minutos): nome, e-mail, perfil, acesso e última atividade; atualiza sozinho a cada minuto.
+- O app aberto manda um sinal de atividade por minuto; o "último acesso" dos usuários e o indicador "ativos em 7 dias" passam a contar o uso do app, não só o login.
+
 ## 0.1.14 — 02/12/2026
 - Tela de login: "Odontologia" do título "Estudos de Odontologia" na mesma cor rosa da logo (do "ODONTO" e do fundo do dente).
 
