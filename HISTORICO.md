@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.1.8 — 01/12/2026
+- Card "Comentário" das questões em azul claro (antes rosado, que lembrava erro), com versão para o tema escuro.
+
 ## 0.1.7 — 01/12/2026
 - Nova origem de questão "Teste de Progresso" (`sql/005_origem_teste_progresso.sql`), com filtro na tela de Questões; questões importadas com essa origem também entram em revisão.
 

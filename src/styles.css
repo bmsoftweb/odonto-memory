@@ -10,7 +10,7 @@ LAYOUT: barra lateral fixa no desktop, abas inferiores no celular; uma coluna de
 --ink:light-dark(#2a2840,#ece6dd);--mut:light-dark(#6e6a80,#a9a4bd);--line:light-dark(#e6ded4,#34304a);
 --pri:light-dark(#575176,#8fc0d0);--pri2:light-dark(#4b4772,#262338);--onpri:light-dark(#ffffff,#10202a);
 --acc:light-dark(#c76f95,#e6a6c0);--ok:light-dark(#0f8a5f,#45d39b);--okbg:light-dark(#e7f6ef,#0f2e24);
---err:light-dark(#d23b3b,#ff7b7b);--errbg:light-dark(#fdeceb,#3a1a1a);--soft:light-dark(#f6e6ee,#2d2640);
+--err:light-dark(#d23b3b,#ff7b7b);--errbg:light-dark(#fdeceb,#3a1a1a);--soft:light-dark(#f6e6ee,#2d2640);--infobg:light-dark(#e6eef8,#232c40);
 --sobre:#ece6dd;--sobre2:#d4cfe6;--sobre3:#b9b3d3}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -175,7 +175,7 @@ textarea{min-height:90px;resize:vertical}
 .alt .cm{margin-top:6px;font-size:13px;color:var(--mut)}
 .verdict{font:600 16.5px Jost,system-ui,sans-serif;margin:16px 0 8px}
 .verdict.ok{color:var(--ok)}.verdict.err{color:var(--err)}
-.expl{background:var(--soft);border-radius:14px;padding:14px 16px;margin-top:12px}
+.expl{background:var(--infobg);border-radius:14px;padding:14px 16px;margin-top:12px}
 .qfoot{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
 .pop{position:relative;margin-left:auto}
 .menu{position:absolute;right:0;top:46px;z-index:4;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #0002;padding:8px;min-width:230px;display:grid;gap:4px}
