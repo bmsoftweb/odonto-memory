@@ -82,8 +82,8 @@ async function conteudoCompleto() {
 
 const S = (v: unknown, max: number, padrao = '') => String(v ?? padrao).slice(0, max);
 const listaTexto = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)) : []);
-const ORIGENS = ['autoral', 'professor', 'concurso', 'residencia', 'vestibular', 'enade'];
-const DE_PROVA = ['concurso', 'residencia', 'vestibular', 'enade'];
+const ORIGENS = ['autoral', 'professor', 'concurso', 'residencia', 'vestibular', 'enade', 'teste_progresso'];
+const DE_PROVA = ['concurso', 'residencia', 'vestibular', 'enade', 'teste_progresso'];
 
 /**
  * Importa conteúdo no formato do front ({disciplinas, questoes, decks, resumos, pilulas}).

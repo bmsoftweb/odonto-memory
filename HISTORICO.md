@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.1.7 — 01/12/2026
+- Nova origem de questão "Teste de Progresso" (`sql/005_origem_teste_progresso.sql`), com filtro na tela de Questões; questões importadas com essa origem também entram em revisão.
+
 ## 0.1.6 — 01/12/2026
 - Revisão das questões paginada (20, 50 ou 100 por página, com Anterior/Próxima em cima e embaixo); o número de pendentes mostra o total da fila.
 - "Carregando seu material…" centralizado na tela.

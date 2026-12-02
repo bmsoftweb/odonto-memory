@@ -257,7 +257,7 @@ function filtra(f) {
     return true;
   });
 }
-const ORIGENS_Q = { autoral: 'Questão Esmalte', professor: 'Professor', concurso: 'Concurso', residencia: 'Residência', vestibular: 'Vestibular', enade: 'ENADE' };
+const ORIGENS_Q = { autoral: 'Questão Esmalte', professor: 'Professor', concurso: 'Concurso', residencia: 'Residência', vestibular: 'Vestibular', enade: 'ENADE', teste_progresso: 'Teste de Progresso' };
 /** "VUNESP · 2025 · Prefeitura de Itatiba-SP · Dentista" (ou "Adaptada de ...") */
 const fonteTxt = q => { const f = q.fonte; if (!f) return ''; const s = [f.banca, f.ano, f.instituicao, f.cargo].filter(Boolean).join(' · '); return s && (f.adaptada ? 'Adaptada de ' + s : s); };
 const opcoes = (lista, sel) => [...new Set(lista.filter(Boolean).map(String))].sort().map(v => `<option ${sel === v ? 'selected' : ''}>${esc(v)}</option>`).join('');
