@@ -145,7 +145,9 @@ export function registrarRotasConta(app: Express) {
         const token = novoToken();
         await pool.query('UPDATE alunos SET token_reset = ?, token_reset_expira = DATE_ADD(NOW(), INTERVAL 2 HOUR) WHERE id = ?', [token, rows[0].id]);
         const link = `${baseUrl(req)}/#redefinir-${token}`;
-        await mandar(email, 'Redefinir sua senha do ODONTOmemory', MOLDURA('Redefinir senha', 'Recebemos um pedido para trocar sua senha. O link vale por 2 horas.', link, 'Criar nova senha'), link);
+        // Hora de Brasília no assunto: cada pedido chega como e-mail novo (o Gmail agrupa assuntos iguais na mesma conversa)
+        const hora = new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+        await mandar(email, `Redefinir sua senha do ODONTOmemory (${hora})`,MOLDURA('Redefinir senha', 'Recebemos um pedido para trocar sua senha. O link vale por 2 horas.', link, 'Criar nova senha'), link);
       }
       // Mesma resposta exista ou não a conta (não revela quem está cadastrado)
       res.json({ ok: true });

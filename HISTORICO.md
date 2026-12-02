@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.1.13 — 01/12/2026
+- "Esqueci a senha": assunto do e-mail com a hora de Brasília, para cada pedido chegar como e-mail novo (o Gmail agrupava os pedidos na mesma conversa).
+
 ## 0.1.12 — 01/12/2026
 - App renomeado de Esmalte para ODONTOmemory: título, logo do menu e do topo, tela de login, e-mails, cobrança do Asaas e apresentação da Cúspide. Repositório agora em `bmsoftweb/odonto-memory`.
 - Marca: "ODONTO" na cor de destaque da paleta e "memory" menor, em cinza claro; ícone do dente branco sobre fundo rosa da paleta, sem sombra.
