@@ -311,7 +311,7 @@ body.deslogado .app{display:none}
 .lg-ico svg{width:20px;height:20px;fill:#fff}
 .lg-chamada{flex:1;display:flex;flex-direction:column;justify-content:center}
 .lg-chamada h1{font-size:clamp(44px,5vw,60px);font-weight:700;line-height:.95;letter-spacing:-.02em;margin:0}
-.lg-chamada h1 span{color:var(--pri)}
+.lg-chamada h1 span{color:var(--acc)} /* mesma cor do ODONTO e do fundo do dente na logo */
 .lg-chamada p{margin:16px 0 0;max-width:22rem;font-size:14px;font-weight:500;color:var(--mut)}
 .lg-dir{position:relative;display:flex;align-items:center;justify-content:center;padding:24px}
 .lg-tema{position:absolute;top:24px;right:24px;z-index:2;display:grid;place-items:center;padding:8px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--mut);cursor:pointer}

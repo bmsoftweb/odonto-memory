@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.1.14 — 02/12/2026
+- Tela de login: "Odontologia" do título "Estudos de Odontologia" na mesma cor rosa da logo (do "ODONTO" e do fundo do dente).
+
 ## 0.1.13 — 01/12/2026
 - "Esqueci a senha": assunto do e-mail com a hora de Brasília, para cada pedido chegar como e-mail novo (o Gmail agrupava os pedidos na mesma conversa).
 
