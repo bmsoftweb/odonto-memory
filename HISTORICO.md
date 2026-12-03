@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 0.1.17 — 03/12/2026
+- Tela de login: mensagens (conta criada, e-mail confirmado, link enviado, senha alterada, sessão expirada, link inválido e erros como senha errada ou cadastro sem confirmar) numa janela no centro da tela, que só fecha no OK ou Esc, no lugar da faixa e do aviso que sumia sozinho.
+- Sair da conta não mostra mais mensagem; o endereço é limpo depois do aviso de confirmação, para não repetir ao recarregar.
+
 ## 0.1.16 — 02/12/2026
 - Banco de questões paginado (20, 50 ou 100 por página, com Anterior/Próxima); filtros e busca voltam para a página 1 e "Resolver" continua valendo para todas as filtradas.
 - Desempenho: o quadro "questões respondidas" abre o banco de questões só com as que o aluno respondeu; novo status "Respondidas" no filtro.

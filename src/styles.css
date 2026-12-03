@@ -299,7 +299,6 @@ pre{background:var(--bg2);border-radius:12px;padding:12px;overflow-x:auto;font-s
 body.deslogado .app{display:none}
 .auth[hidden]{display:none}
 .auth{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--bg2)}
-.auth-msg{background:var(--infobg);border-radius:10px;padding:10px 12px;font-size:13px;margin:18px 0 0}
 /* login no padrão BMsoft (modelo: erp-compras) */
 .lg-esq{position:relative;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;padding:48px;background:var(--bg)}
 .lg-fundo{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
@@ -348,10 +347,6 @@ body.deslogado .app{display:none}
 @media(max-width:1023px){.auth{grid-template-columns:minmax(0,1fr)}.lg-esq{display:none}.lg-marca-cel{display:flex}}
 @media(max-width:480px){.lg-dir{padding:72px 16px 24px;align-items:flex-start}.lg-tema{top:16px;right:16px}}
 /* avisos de erro flutuantes (canto inferior direito, por cima de tudo) */
-#avisos{position:fixed;right:16px;bottom:16px;z-index:1000;display:grid;gap:8px;max-width:min(380px,calc(100vw - 32px))}
-.aviso{display:flex;align-items:flex-start;gap:10px;padding:12px 12px 12px 14px;border-radius:12px;font-size:13.5px;box-shadow:0 12px 30px #0003;color:#fff}
-.aviso.erro{background:#c62828}.aviso.alerta{background:#b45309}
-.aviso span{flex:1}.aviso button{border:0;background:none;color:inherit;padding:0;cursor:pointer;opacity:.85}.aviso button .ic{width:16px;height:16px}
 .go{text-align:left}
 
 /* alunos (administração) */
@@ -386,3 +381,14 @@ body.deslogado .app{display:none}
 .logo .marca{color:#dcd8ea}
 .logo .marca b{color:#e6a6c0} /* sobre o roxo escuro do menu e do topo */
 .lg-marca .marca{font-size:15.2px} /* ODONTO fica com 19px */
+
+/* Mensagens da tela de login (conta criada, senha alterada, erros): janela no centro, fecha no OK ou Esc */
+.modal-aviso{border:0;border-radius:18px;padding:28px 26px 22px;width:min(380px,calc(100vw - 32px));background:var(--card);color:var(--ink);text-align:center;box-shadow:0 24px 60px #0004}
+.modal-aviso::backdrop{background:#1b14304d;backdrop-filter:blur(2px)}
+.modal-aviso .mav-ico{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;margin:0 auto 14px;background:var(--okbg);color:var(--ok)}
+.modal-aviso.erro .mav-ico{background:var(--errbg);color:var(--err)}
+.modal-aviso.alerta .mav-ico{background:light-dark(#fdf1dc,#3a2c12);color:light-dark(#9a6200,#f0c062)}
+.modal-aviso .mav-ico .ic{width:26px;height:26px;stroke-width:2.4}
+.modal-aviso h2{font-size:19px;margin:0 0 8px}
+.modal-aviso p{font-size:14px;color:var(--mut);margin:0 0 20px;line-height:1.5}
+.modal-aviso .lg-btn{margin-top:0}

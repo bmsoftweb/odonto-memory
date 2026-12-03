@@ -48,7 +48,9 @@ const ICON = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
-  x: '<path d="M6 6l12 12M18 6L6 18"/>'
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  chk: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  alerta: '<path d="M12 7.5v5.5M12 16.5v.01"/>'
 };
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 
@@ -72,7 +74,7 @@ async function api(caminho, { method = 'GET', body } = {}) {
     r = await fetch('/api' + caminho, { method, cache: 'no-store', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch (e) { throw new ErroApi('Sem conexão com o servidor.', 0); }
   let dados = null; try { dados = await r.json(); } catch (e) { dados = null; }
-  if (r.status === 401 && token) { sair('Sua sessão expirou. Entre novamente.'); }
+  if (r.status === 401 && token) { sair({ titulo: 'Sessão expirada', texto: 'Entre novamente para continuar.', tipo: 'alerta' }); }
   if (!r.ok) throw new ErroApi((dados && dados.error) || 'Erro ' + r.status, r.status, dados);
   return dados;
 }
@@ -80,7 +82,7 @@ function sair(msg) {
   try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignora */ }
   token = null; aluno = null;
   location.hash = '';
-  telaAuth('entrar', msg || '');
+  telaAuth('entrar', msg);
 }
 
 /* ---------- estado e persistência ---------- */
@@ -836,7 +838,7 @@ V.admin = () => {
 
 /* ---------- entrar / cadastro ---------- */
 const auth = $('#auth');
-function telaAuth(modoA, msg = '', tokenReset = '') {
+function telaAuth(modoA, msg = null, tokenReset = '') {
   document.body.classList.add('deslogado');
   const titulo = { entrar: 'Login', cadastro: 'Criar conta grátis', esqueci: 'Esqueci a senha', redefinir: 'Nova senha' }[modoA];
   const campos = {
@@ -876,7 +878,6 @@ function telaAuth(modoA, msg = '', tokenReset = '') {
       <div class="lg-caixa">
         <div class="lg-marca-cel">${marca}</div>
         <h2>${titulo}</h2><p class="lg-sub">${sub}</p>
-        ${msg ? `<p role="status" class="auth-msg">${esc(msg)}</p>` : ''}
         <form class="lg-form" data-form="auth" data-modo="${modoA}">${campos}
           ${modoA === 'entrar' ? `<div class="lg-lembrar"><label class="tgl lg-tgl" title="Já traz o e-mail preenchido no próximo acesso"><input type="checkbox" role="switch" name="lembrar" ${lembrado ? 'checked' : ''}>Lembrar neste dispositivo</label>${lembrado ? '<button type="button" class="lg-link" data-act="lglimpa" title="Apaga o e-mail guardado neste navegador">Limpar</button>' : ''}</div><div class="lg-conf" id="lgconf" hidden><span>Apagar o e-mail guardado neste navegador?</span><button type="button" class="btn sm" style="color:var(--err)" data-act="lglimpaok">Limpar</button><button type="button" class="btn sm" data-act="lglimpano">Cancelar</button></div>` : ''}
           <button class="lg-btn"><span>${botao}</span>${ic('arrow')}</button>
@@ -889,19 +890,20 @@ function telaAuth(modoA, msg = '', tokenReset = '') {
   if (modoA === 'entrar' && lembrado) $('input[name=email]', auth).value = lembrado;
   // Foco no primeiro campo vazio (com e-mail lembrado, já vai para a senha)
   const f = $$('input:not([type=hidden]):not([type=checkbox])', auth).find(i => !i.value); if (f) f.focus();
+  if (msg) modalAviso(msg);
+}
+/* Mensagem da tela de login em janela (só fecha no OK/Esc): { titulo, texto, tipo: ok | alerta | erro }; ao fechar, volta o foco ao formulário */
+function modalAviso({ titulo, texto, tipo = 'ok' }) {
+  const volta = document.activeElement, d = document.createElement('dialog');
+  d.className = 'modal-aviso ' + tipo;
+  d.innerHTML = `<span class="mav-ico">${ic(tipo === 'ok' ? 'chk' : tipo === 'erro' ? 'x' : 'alerta')}</span><h2>${esc(titulo)}</h2><p>${esc(texto)}</p><form method="dialog"><button class="lg-btn" autofocus><span>OK</span></button></form>`;
+  d.addEventListener('close', () => { d.remove(); if (volta && volta.isConnected) volta.focus(); });
+  document.body.appendChild(d); d.showModal();
 }
 // Campo do login: rótulo em cima, ícone à esquerda e (na senha) o olho para mostrar
 const campoLg = (rot, icone, attrs, senha) => `<div class="lg-campo"><span class="lg-rot">${rot}</span><div class="lg-in">${ic(icone)}<input ${attrs} aria-label="${rot}" onfocus="this.select()">${senha ? `<button type="button" class="lg-olho" data-act="lgolho" tabindex="-1" title="Mostrar a senha" aria-label="Mostrar a senha">${ic('eye')}</button>` : ''}</div></div>`;
 const EMAIL_KEY = 'esmalte-email';
 function lerEmailLembrado() { try { return localStorage.getItem(EMAIL_KEY) || ''; } catch (e) { return ''; } }
-// Erro de ação: aviso flutuante no canto inferior direito, por cima de tudo; fecha no X ou em 10 s
-function avisoErro(t) {
-  let pilha = $('#avisos'); if (!pilha) { pilha = document.createElement('div'); pilha.id = 'avisos'; document.body.appendChild(pilha); }
-  const el = document.createElement('div'); el.className = 'aviso erro'; el.setAttribute('role', 'alert');
-  el.innerHTML = `<span>${esc(t)}</span><button type="button" aria-label="Fechar" title="Fechar">${ic('x')}</button>`;
-  const fecha = () => el.remove(); $('button', el).onclick = fecha; setTimeout(fecha, 10000);
-  pilha.appendChild(el);
-}
 async function enviarAuth(f) {
   const modoA = f.dataset.modo, fd = Object.fromEntries(new FormData(f)), bt = $('.lg-btn', f);
   const lembrar = fd.lembrar === 'on'; delete fd.lembrar;
@@ -915,18 +917,18 @@ async function enviarAuth(f) {
       await entrarNoApp(r.aluno);
     } else if (modoA === 'cadastro') {
       const r = await api('/cadastro', { method: 'POST', body: fd });
-      if (r.confirmar) telaAuth('entrar', 'Conta criada. Confirme pelo link que enviamos para ' + fd.email + ' e depois entre.');
+      if (r.confirmar) telaAuth('entrar', { titulo: 'Conta criada', texto: 'Enviamos um link de confirmação para ' + fd.email + '. Abra o e-mail, clique no link e depois entre com seu e-mail e senha.' });
       else { const l = await api('/login', { method: 'POST', body: { email: fd.email, senha: fd.senha } }); token = l.token; try { localStorage.setItem(TOKEN_KEY, token); } catch (e) { /* ignora */ } await entrarNoApp(l.aluno); }
     } else if (modoA === 'esqueci') {
       await api('/esqueci', { method: 'POST', body: fd });
-      telaAuth('entrar', 'Se o e-mail estiver cadastrado, o link para criar uma nova senha chega em instantes.');
+      telaAuth('entrar', { titulo: 'Link enviado', texto: 'Se o e-mail estiver cadastrado, o link para criar uma nova senha chega em instantes. Ele vale por 2 horas.' });
     } else if (modoA === 'redefinir') {
       await api('/redefinir', { method: 'POST', body: fd });
       location.hash = '';
-      telaAuth('entrar', 'Senha alterada. Entre com a nova senha.');
+      telaAuth('entrar', { titulo: 'Senha alterada', texto: 'Entre com o seu e-mail e a nova senha.' });
     }
   } catch (e) {
-    avisoErro(e.message || 'Não foi possível conectar ao servidor.'); bt.disabled = false; bt.classList.remove('busy');
+    modalAviso({ titulo: 'Não foi possível continuar', texto: e.message || 'Não foi possível conectar ao servidor.', tipo: 'erro' }); bt.disabled = false; bt.classList.remove('busy');
   }
 }
 
@@ -1017,7 +1019,7 @@ const ACT = {
   gqsalva: b => { const m = ui.ia.msgs[+b.dataset.m]; if (!m || m.salva) return; st.imp.questoes.push({ id: 'ia-' + Date.now().toString(36), disc: ui.ia.discCtx || 'outros', assunto: 'Gerada pela IA', nivel: 'IA', dif: 2, enunciado: m.gq.enunciado, alts: m.gq.alternativas, correta: m.gq.correta, coment: [], explicacao: m.gq.explicacao }); m.salva = true; save(); render(); toast('Questão salva no banco (nível "IA").'); },
   copiarex: async () => { try { await navigator.clipboard.writeText(EXEMPLO); toast('Exemplo copiado.'); } catch (e) { toast('Não foi possível copiar; selecione o texto manualmente.'); } },
   copiarprog: async () => { try { await navigator.clipboard.writeText(JSON.stringify(st)); toast('Progresso copiado.'); } catch (e) { toast('Não foi possível copiar.'); } },
-  sair: () => { $('#sheet').hidden = true; push(); sair('Você saiu da sua conta.'); },
+  sair: () => { $('#sheet').hidden = true; push(); sair(); },
   auth: b => telaAuth(b.dataset.m),
   lgolho: b => { const i = b.previousElementSibling, ver = i.type === 'password'; i.type = ver ? 'text' : 'password'; b.innerHTML = ic(ver ? 'eyeoff' : 'eye'); b.title = ver ? 'Esconder a senha' : 'Mostrar a senha'; b.setAttribute('aria-label', b.title); },
   lgtema: () => { const v = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = v; try { localStorage.setItem('tema', v); } catch (e) { /* ignora */ } const b = $('.lg-tema'); b.innerHTML = ic(v === 'dark' ? 'sun' : 'moon'); b.title = v === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'; b.setAttribute('aria-label', b.title); },
@@ -1295,10 +1297,12 @@ setInterval(() => {
 (async () => {
   const h = location.hash.slice(1);
   if (h.startsWith('redefinir-')) { telaAuth('redefinir', '', h.slice(10)); return; }
-  const aviso = h === 'entrar-confirmado' ? 'E-mail confirmado. Entre para começar.' : h === 'entrar-link-invalido' ? 'Link de confirmação inválido ou já usado.' : '';
+  const aviso = h === 'entrar-confirmado' ? { titulo: 'E-mail confirmado', texto: 'Sua conta está pronta. Entre com seu e-mail e senha para começar.' }
+    : h === 'entrar-link-invalido' ? { titulo: 'Link inválido', texto: 'Este link de confirmação é inválido ou já foi usado. Se a conta já foi confirmada, é só entrar.', tipo: 'erro' } : null;
+  if (aviso) history.replaceState(null, '', location.pathname);
   if (token && !aviso) {
     try { const me = await api('/me'); await entrarNoApp(me.aluno); return; }
-    catch (e) { if (e.status !== 401) { telaAuth('entrar', e.message); return; } }
+    catch (e) { if (e.status !== 401) { telaAuth('entrar', { titulo: 'Não foi possível entrar', texto: e.message, tipo: 'erro' }); return; } }
   }
   telaAuth('entrar', aviso);
 })();
