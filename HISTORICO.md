@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.1.19 — 04/12/2026
+- Novo plano "1 mês": pagamento único por Pix, boleto ou cartão, sem renovação; depois de pago dá para comprar outro mês ou assinar, e a cobrança vence no fim do período já pago (migration 006).
+- Assinaturas (mensal, semestral e anual) pagas no Checkout do Asaas só com cartão de crédito (sem débito, Pix ou boleto), renovando sozinhas no mesmo cartão; o webhook liga a assinatura criada no Asaas ao aluno pelo id do Checkout (migration 007).
+- Tela de assinatura: cada plano mostra a forma de pagamento e os botões dos planos ficam alinhados.
+
 ## 0.1.18 — 04/12/2026
 - "Criar conta grátis" abre numa janela sobre o login (fecha no X, Esc ou "Já tenho conta: entrar"); em caso de erro a janela continua aberta com os dados preenchidos.
 - As janelas de mensagem da tela de login fecham sozinhas em 15 segundos.

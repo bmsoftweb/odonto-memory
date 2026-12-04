@@ -53,7 +53,7 @@ const emailValido = (e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.len
 const novoToken = () => crypto.randomBytes(24).toString('hex');
 
 /** Endereço público do app para os links dos e-mails (APP_URL ou o host da requisição) */
-function baseUrl(req: Request): string {
+export function baseUrl(req: Request): string {
   if (process.env.APP_URL) return process.env.APP_URL.replace(/\/+$/, '');
   const proto = String(req.header('x-forwarded-proto') || req.protocol || 'https').split(',')[0];
   return `${proto}://${req.get('host')}`;

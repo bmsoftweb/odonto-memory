@@ -1,11 +1,12 @@
 import type { Express, NextFunction, Request, Response } from 'express';
 import { pool } from './db.js';
-import { ehProfessor } from './auth.js';
+import { baseUrl, ehProfessor } from './auth.js';
 
 /**
  * Assinatura dos alunos pelo Asaas.
- * O aluno escolhe o plano, o app cria a assinatura no Asaas (billingType UNDEFINED: o aluno paga a fatura
- * por Pix, boleto ou cartão na página do Asaas) e o webhook do Asaas libera o acesso quando o pagamento entra.
+ * Assinaturas (mensal, semestral, anual) só no cartão de crédito, pelo Checkout do Asaas (a fatura comum oferece também
+ * cartão de débito, que não renova): o aluno informa o cartão lá e as renovações são cobradas nele automaticamente. O "1 mês" avulso é uma cobrança única, paga por Pix, boleto ou cartão.
+ * O webhook do Asaas libera o acesso quando o pagamento entra.
  * Regra de acesso: equipe (professor/admin) sempre; aluno com assinatura válida; 14 dias de teste desde o cadastro;
  * depois disso, amostra (parte do conteúdo, 10 questões por dia, sem IA).
  * Sem ASAAS_API_KEY no .env a cobrança fica desligada e todos têm acesso completo.
@@ -13,8 +14,9 @@ import { ehProfessor } from './auth.js';
 export const DIAS_TESTE = 14;
 export const QUESTOES_DIA_AMOSTRA = 10;
 
-/** Preço em reais; o ciclo é o do Asaas e `meses` é quanto um pagamento libera */
+/** Preço em reais; o ciclo é o do Asaas e `meses` é quanto um pagamento libera. "avulso" é cobrança única, sem renovação */
 export const PLANOS = {
+  avulso: { nome: '1 mês', valor: Number(process.env.PRECO_AVULSO) || Number(process.env.PRECO_MENSAL) || 29.9, ciclo: null, meses: 1 },
   mensal: { nome: 'Mensal', valor: Number(process.env.PRECO_MENSAL) || 29.9, ciclo: 'MONTHLY', meses: 1 },
   semestral: { nome: 'Semestral', valor: Number(process.env.PRECO_SEMESTRAL) || 149.4, ciclo: 'SEMIANNUALLY', meses: 6 },
   anual: { nome: 'Anual', valor: Number(process.env.PRECO_ANUAL) || 239.4, ciclo: 'YEARLY', meses: 12 },
@@ -26,11 +28,14 @@ const erro = (msg: string, status = 400) => Object.assign(new Error(msg), { stat
 
 async function asaas(caminho: string, method = 'GET', body?: unknown) {
   const base = process.env.ASAAS_AMBIENTE === 'producao' ? 'https://api.asaas.com/v3' : 'https://api-sandbox.asaas.com/v3';
-  const r = await fetch(base + caminho, {
+  const chamar = () => fetch(base + caminho, {
     method,
     headers: { 'Content-Type': 'application/json', 'User-Agent': 'odontomemory', access_token: String(process.env.ASAAS_API_KEY) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  let r = await chamar();
+  // O Asaas às vezes devolve 500 "erro desconhecido" num DELETE que dá certo na segunda tentativa (apagar pode repetir sem risco)
+  if (r.status >= 500 && method === 'DELETE') r = await new Promise((ok) => setTimeout(ok, 1500)).then(chamar);
   const d: any = await r.json().catch(() => ({}));
   if (!r.ok) throw erro('Asaas: ' + (d?.errors?.[0]?.description || `erro ${r.status}`), 502);
   return d;
@@ -116,8 +121,17 @@ export function registrarWebhookAsaas(app: Express) {
     if (!esperado || req.header('asaas-access-token') !== esperado) return res.status(401).json({ error: 'Token inválido.' });
     const ev = String(req.body?.event || '');
     const p = req.body?.payment;
-    if (p?.subscription) {
-      const [r] = await pool.query<any[]>('SELECT id, plano FROM assinaturas WHERE asaas_assinatura_id = ?', [p.subscription]);
+    if (p?.id) {
+      // Primeira cobrança de uma assinatura paga pelo Checkout: grava o id da assinatura na linha que criou o Checkout
+      if (p.subscription && p.checkoutSession) {
+        await pool.query('UPDATE assinaturas SET asaas_assinatura_id = ? WHERE asaas_checkout_id = ? AND asaas_assinatura_id IS NULL', [p.subscription, p.checkoutSession]);
+      }
+      const [r] = p.subscription
+        ? await pool.query<any[]>('SELECT id, plano FROM assinaturas WHERE asaas_assinatura_id = ?', [p.subscription])
+        : await pool.query<any[]>(
+            "SELECT s.id, s.plano FROM pagamentos g JOIN assinaturas s ON s.id = g.assinatura_id WHERE g.asaas_pagamento_id = ? AND s.plano = 'avulso'",
+            [p.id],
+          );
       if (r.length) {
         const s = r[0];
         await gravarPagamento(s.id, p);
@@ -170,7 +184,8 @@ export function registrarRotasAssinatura(app: Express) {
     if (!PLANOS[plano]) throw erro('Escolha um plano.');
     const acesso = await acessoDe(a);
     const atual = acesso.assinatura;
-    if (atual && atual.status !== 'cancelada' && atual.status !== 'pendente') throw erro('Você já tem uma assinatura. Para trocar de plano, cancele a atual.', 409);
+    // O mês avulso não renova: depois de pago, pode comprar outro mês ou assinar (a cobrança vence no fim do período pago)
+    if (atual && atual.plano !== 'avulso' && atual.status !== 'cancelada' && atual.status !== 'pendente') throw erro('Você já tem uma assinatura. Para trocar de plano, cancele a atual.', 409);
 
     const [[u]] = await pool.query<any[]>('SELECT nome, email, cpf, asaas_cliente_id FROM alunos WHERE id = ?', [a.id]);
     const cpf = u.cpf || String(req.body?.cpf || '').replace(/\D/g, '');
@@ -182,34 +197,50 @@ export function registrarRotasAssinatura(app: Express) {
       await pool.query('UPDATE alunos SET asaas_cliente_id = ? WHERE id = ?', [cliente, a.id]);
     }
 
-    // Trocou de plano antes de pagar: cancela a assinatura pendente no Asaas
+    // Trocou de plano antes de pagar: cancela no Asaas a assinatura pendente (ou a cobrança pendente do avulso)
     if (atual && atual.status === 'pendente') {
-      const [[old]] = await pool.query<any[]>('SELECT asaas_assinatura_id FROM assinaturas WHERE id = ?', [atual.id]);
+      const [[old]] = await pool.query<any[]>('SELECT asaas_assinatura_id, asaas_checkout_id FROM assinaturas WHERE id = ?', [atual.id]);
       if (old?.asaas_assinatura_id) await asaas('/subscriptions/' + old.asaas_assinatura_id, 'DELETE').catch(() => null);
+      else if (old?.asaas_checkout_id) await asaas(`/checkouts/${old.asaas_checkout_id}/cancel`, 'POST').catch(() => null);
+      const [abertas] = await pool.query<any[]>("SELECT asaas_pagamento_id FROM pagamentos WHERE assinatura_id = ? AND status IN ('PENDING', 'OVERDUE')", [atual.id]);
+      if (!old?.asaas_assinatura_id) for (const g of abertas) await asaas('/payments/' + g.asaas_pagamento_id, 'DELETE').catch(() => null);
       await pool.query("UPDATE assinaturas SET status = 'cancelada', cancelado_em = NOW() WHERE id = ?", [atual.id]);
     }
 
     const P = PLANOS[plano];
     // Primeira cobrança vence hoje; ainda no teste ou com período já pago, vence quando ele acabar (não perde dias)
     const vence = [acesso.hoje!, acesso.teste_ate!, acesso.pago_ate || ''].sort().pop()!;
-    const sub = await asaas('/subscriptions', 'POST', {
-      customer: cliente, billingType: 'UNDEFINED', value: P.valor, nextDueDate: vence, cycle: P.ciclo,
-      description: `ODONTOmemory - plano ${P.nome}`, externalReference: String(a.id),
+    if (!P.ciclo) {
+      // 1 mês avulso: uma cobrança só, sem assinatura no Asaas
+      const pag = await asaas('/payments', 'POST', {
+        customer: cliente, billingType: 'UNDEFINED', value: P.valor, dueDate: vence,
+        description: `ODONTOmemory - ${P.nome} (sem renovação)`, externalReference: String(a.id),
+      });
+      const [ins] = await pool.query<any>("INSERT INTO assinaturas (aluno_id, plano, valor, status) VALUES (?, 'avulso', ?, 'pendente')", [a.id, P.valor]);
+      await gravarPagamento(ins.insertId, pag);
+      return res.json({ fatura_url: pag.invoiceUrl || null });
+    }
+    // Assinatura pelo Checkout do Asaas: só cartão de crédito (a fatura comum também oferece débito, que não renova).
+    // A assinatura só nasce no Asaas quando o aluno paga; o webhook liga ela a esta linha pelo checkoutSession.
+    // O Asaas recusa "localhost" no callback (aceita 127.0.0.1): só faz diferença rodando local
+    const volta = baseUrl(req).replace('//localhost', '//127.0.0.1') + '/#assinatura';
+    const ck = await asaas('/checkouts', 'POST', {
+      billingTypes: ['CREDIT_CARD'], chargeTypes: ['RECURRENT'], minutesToExpire: 1440, externalReference: String(a.id),
+      callback: { successUrl: volta, cancelUrl: volta, expiredUrl: volta },
+      items: [{ name: `Plano ${P.nome}`, description: `ODONTOmemory - plano ${P.nome}`, quantity: 1, value: P.valor }],
+      subscription: { cycle: P.ciclo, nextDueDate: vence },
     });
-    const [ins] = await pool.query<any>(
-      "INSERT INTO assinaturas (aluno_id, plano, valor, status, asaas_assinatura_id) VALUES (?, ?, ?, 'pendente', ?)",
-      [a.id, plano, P.valor, sub.id],
+    await pool.query(
+      "INSERT INTO assinaturas (aluno_id, plano, valor, status, asaas_checkout_id) VALUES (?, ?, ?, 'pendente', ?)",
+      [a.id, plano, P.valor, ck.id],
     );
-    const pags = await asaas(`/subscriptions/${sub.id}/payments`);
-    const primeira = (pags.data || [])[0];
-    if (primeira) await gravarPagamento(ins.insertId, primeira);
-    res.json({ fatura_url: primeira?.invoiceUrl || null });
+    res.json({ fatura_url: ck.link });
   }));
 
   app.post('/api/assinatura/cancelar', h(async (_req, res) => {
     const a = res.locals.aluno;
     const [r] = await pool.query<any[]>(
-      "SELECT id, asaas_assinatura_id FROM assinaturas WHERE aluno_id = ? AND status <> 'cancelada' ORDER BY id DESC LIMIT 1",
+      "SELECT id, asaas_assinatura_id FROM assinaturas WHERE aluno_id = ? AND status <> 'cancelada' AND plano <> 'avulso' ORDER BY id DESC LIMIT 1",
       [a.id],
     );
     if (!r.length) throw erro('Nenhuma assinatura para cancelar.', 404);
