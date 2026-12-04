@@ -16,7 +16,7 @@ export const QUESTOES_DIA_AMOSTRA = 10;
 
 /** Preço em reais; o ciclo é o do Asaas e `meses` é quanto um pagamento libera. "avulso" é cobrança única, sem renovação */
 export const PLANOS = {
-  avulso: { nome: '1 mês', valor: Number(process.env.PRECO_AVULSO) || Number(process.env.PRECO_MENSAL) || 29.9, ciclo: null, meses: 1 },
+  avulso: { nome: '1 mês', valor: Number(process.env.PRECO_AVULSO) || 39.9, ciclo: null, meses: 1 },
   mensal: { nome: 'Mensal', valor: Number(process.env.PRECO_MENSAL) || 29.9, ciclo: 'MONTHLY', meses: 1 },
   semestral: { nome: 'Semestral', valor: Number(process.env.PRECO_SEMESTRAL) || 149.4, ciclo: 'SEMIANNUALLY', meses: 6 },
   anual: { nome: 'Anual', valor: Number(process.env.PRECO_ANUAL) || 239.4, ciclo: 'YEARLY', meses: 12 },
