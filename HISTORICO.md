@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.1.22 — 04/12/2026
+- Plano "1 mês": o QR Code do Pix é gerado antes de abrir a fatura, para a opção Pix já aparecer na primeira vez.
+
 ## 0.1.21 — 04/12/2026
 - Plano "1 mês" avulso passa a custar R$ 39,90 (antes usava o preço do mensal); pode ser trocado pela variável PRECO_AVULSO.
 

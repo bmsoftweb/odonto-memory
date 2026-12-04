@@ -218,6 +218,8 @@ export function registrarRotasAssinatura(app: Express) {
       });
       const [ins] = await pool.query<any>("INSERT INTO assinaturas (aluno_id, plano, valor, status) VALUES (?, 'avulso', ?, 'pendente')", [a.id, P.valor]);
       await gravarPagamento(ins.insertId, pag);
+      // A fatura aberta logo após criar a cobrança pode vir sem o Pix (o QR Code ainda não existe); pedir o QR antes garante a opção
+      await asaas(`/payments/${pag.id}/pixQrCode`).catch(() => null);
       return res.json({ fatura_url: pag.invoiceUrl || null });
     }
     // Assinatura pelo Checkout do Asaas: só cartão de crédito (a fatura comum também oferece débito, que não renova).
