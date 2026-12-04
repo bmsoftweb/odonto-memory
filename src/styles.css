@@ -392,3 +392,11 @@ body.deslogado .app{display:none}
 .modal-aviso h2{font-size:19px;margin:0 0 8px}
 .modal-aviso p{font-size:14px;color:var(--mut);margin:0 0 20px;line-height:1.5}
 .modal-aviso .lg-btn{margin-top:0}
+/* Criar conta: janela sobre o login */
+.modal-cad{border:0;border-radius:20px;padding:32px 30px 26px;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);background:var(--card);color:var(--ink);box-shadow:0 24px 60px #0004;position:relative}
+.modal-cad::backdrop{background:#1b14304d;backdrop-filter:blur(2px)}
+.modal-cad h2{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:0}
+.modal-cad .lg-form{margin-top:24px;gap:16px}
+.modal-cad .lg-links{justify-content:center}
+.mcad-x{position:absolute;top:14px;right:14px;border:0;background:none;color:var(--mut);cursor:pointer;padding:6px;border-radius:8px}
+.mcad-x:hover{background:var(--bg2);color:var(--ink)}

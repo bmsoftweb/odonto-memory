@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 0.1.18 — 04/12/2026
+- "Criar conta grátis" abre numa janela sobre o login (fecha no X, Esc ou "Já tenho conta: entrar"); em caso de erro a janela continua aberta com os dados preenchidos.
+- As janelas de mensagem da tela de login fecham sozinhas em 15 segundos.
+
 ## 0.1.17 — 03/12/2026
 - Tela de login: mensagens (conta criada, e-mail confirmado, link enviado, senha alterada, sessão expirada, link inválido e erros como senha errada ou cadastro sem confirmar) numa janela no centro da tela, que só fecha no OK ou Esc, no lugar da faixa e do aviso que sumia sozinho.
 - Sair da conta não mostra mais mensagem; o endereço é limpo depois do aviso de confirmação, para não repetir ao recarregar.

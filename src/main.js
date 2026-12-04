@@ -839,19 +839,17 @@ V.admin = () => {
 /* ---------- entrar / cadastro ---------- */
 const auth = $('#auth');
 function telaAuth(modoA, msg = null, tokenReset = '') {
+  if (modoA === 'cadastro') { telaAuth('entrar'); abrirCadastro(); return; }
   document.body.classList.add('deslogado');
-  const titulo = { entrar: 'Login', cadastro: 'Criar conta grátis', esqueci: 'Esqueci a senha', redefinir: 'Nova senha' }[modoA];
+  const titulo = { entrar: 'Login', esqueci: 'Esqueci a senha', redefinir: 'Nova senha' }[modoA];
   const campos = {
     entrar: campoLg('E-mail', 'mail', 'type="email" name="email" required autocomplete="email" placeholder="seu@email.com"') + campoLg('Senha', 'lock', 'type="password" name="senha" required autocomplete="current-password" placeholder="••••••••"', true),
-    cadastro: campoLg('Nome', 'user', 'type="text" name="nome" required maxlength="120" autocomplete="name" placeholder="seu nome"') + campoLg('E-mail', 'mail', 'type="email" name="email" required autocomplete="email" placeholder="seu@email.com"') + campoLg('Senha (mínimo 6)', 'lock', 'type="password" name="senha" required minlength="6" autocomplete="new-password" placeholder="••••••••"', true)
-      + `<div class="lg-campo"><span class="lg-rot">Objetivo</span><select name="objetivo" aria-label="Objetivo"><option value="">Escolha</option>${OBJETIVOS.map(o => `<option>${o}</option>`).join('')}</select></div>`,
     esqueci: campoLg('E-mail', 'mail', 'type="email" name="email" required autocomplete="email" placeholder="seu@email.com"'),
     redefinir: campoLg('Nova senha (mínimo 6)', 'lock', 'type="password" name="senha" required minlength="6" autocomplete="new-password" placeholder="••••••••"', true) + `<input type="hidden" name="token" value="${esc(tokenReset)}">`
   }[modoA];
-  const botao = { entrar: 'Entrar', cadastro: 'Criar conta', esqueci: 'Enviar link', redefinir: 'Salvar nova senha' }[modoA];
+  const botao = { entrar: 'Entrar', esqueci: 'Enviar link', redefinir: 'Salvar nova senha' }[modoA];
   const sub = {
     entrar: 'Entre com o e-mail e a senha da sua conta ODONTOmemory.',
-    cadastro: 'Crie sua conta e comece com 14 dias de acesso completo.',
     esqueci: 'Informe o e-mail da conta para receber o link de nova senha.',
     redefinir: 'Escolha a nova senha da sua conta.'
   }[modoA];
@@ -892,6 +890,20 @@ function telaAuth(modoA, msg = null, tokenReset = '') {
   const f = $$('input:not([type=hidden]):not([type=checkbox])', auth).find(i => !i.value); if (f) f.focus();
   if (msg) modalAviso(msg);
 }
+/* Criar conta: janela sobre o login, para ficar claro que é um cadastro novo; fecha no X, Esc ou "Já tenho conta" */
+function abrirCadastro() {
+  const d = document.createElement('dialog');
+  d.className = 'modal-cad';
+  d.innerHTML = `<button type="button" class="mcad-x" data-act="cadfecha" title="Fechar" aria-label="Fechar">${ic('x')}</button>
+    <h2>Criar conta grátis</h2><p class="lg-sub">Crie sua conta e comece com 14 dias de acesso completo.</p>
+    <form class="lg-form" data-form="auth" data-modo="cadastro">${campoLg('Nome', 'user', 'type="text" name="nome" required maxlength="120" autocomplete="name" placeholder="seu nome"') + campoLg('E-mail', 'mail', 'type="email" name="email" required autocomplete="email" placeholder="seu@email.com"') + campoLg('Senha (mínimo 6)', 'lock', 'type="password" name="senha" required minlength="6" autocomplete="new-password" placeholder="••••••••"', true)
+      + `<div class="lg-campo"><span class="lg-rot">Objetivo</span><select name="objetivo" aria-label="Objetivo"><option value="">Escolha</option>${OBJETIVOS.map(o => `<option>${o}</option>`).join('')}</select></div>`}
+      <button class="lg-btn"><span>Criar conta</span>${ic('arrow')}</button></form>
+    <div class="lg-links"><button type="button" class="lg-link" data-act="cadfecha">Já tenho conta: entrar</button></div>`;
+  d.addEventListener('close', () => d.remove());
+  document.body.appendChild(d); d.showModal();
+  $('input[name=nome]', d).focus();
+}
 /* Mensagem da tela de login em janela (só fecha no OK/Esc): { titulo, texto, tipo: ok | alerta | erro }; ao fechar, volta o foco ao formulário */
 function modalAviso({ titulo, texto, tipo = 'ok' }) {
   const volta = document.activeElement, d = document.createElement('dialog');
@@ -899,6 +911,7 @@ function modalAviso({ titulo, texto, tipo = 'ok' }) {
   d.innerHTML = `<span class="mav-ico">${ic(tipo === 'ok' ? 'chk' : tipo === 'erro' ? 'x' : 'alerta')}</span><h2>${esc(titulo)}</h2><p>${esc(texto)}</p><form method="dialog"><button class="lg-btn" autofocus><span>OK</span></button></form>`;
   d.addEventListener('close', () => { d.remove(); if (volta && volta.isConnected) volta.focus(); });
   document.body.appendChild(d); d.showModal();
+  setTimeout(() => { if (d.open) d.close(); }, 15000); // fecha sozinha em 15 s
 }
 // Campo do login: rótulo em cima, ícone à esquerda e (na senha) o olho para mostrar
 const campoLg = (rot, icone, attrs, senha) => `<div class="lg-campo"><span class="lg-rot">${rot}</span><div class="lg-in">${ic(icone)}<input ${attrs} aria-label="${rot}" onfocus="this.select()">${senha ? `<button type="button" class="lg-olho" data-act="lgolho" tabindex="-1" title="Mostrar a senha" aria-label="Mostrar a senha">${ic('eye')}</button>` : ''}</div></div>`;
@@ -917,6 +930,7 @@ async function enviarAuth(f) {
       await entrarNoApp(r.aluno);
     } else if (modoA === 'cadastro') {
       const r = await api('/cadastro', { method: 'POST', body: fd });
+      f.closest('dialog').close();
       if (r.confirmar) telaAuth('entrar', { titulo: 'Conta criada', texto: 'Enviamos um link de confirmação para ' + fd.email + '. Abra o e-mail, clique no link e depois entre com seu e-mail e senha.' });
       else { const l = await api('/login', { method: 'POST', body: { email: fd.email, senha: fd.senha } }); token = l.token; try { localStorage.setItem(TOKEN_KEY, token); } catch (e) { /* ignora */ } await entrarNoApp(l.aluno); }
     } else if (modoA === 'esqueci') {
@@ -1021,6 +1035,7 @@ const ACT = {
   copiarprog: async () => { try { await navigator.clipboard.writeText(JSON.stringify(st)); toast('Progresso copiado.'); } catch (e) { toast('Não foi possível copiar.'); } },
   sair: () => { $('#sheet').hidden = true; push(); sair(); },
   auth: b => telaAuth(b.dataset.m),
+  cadfecha: b => b.closest('dialog').close(),
   lgolho: b => { const i = b.previousElementSibling, ver = i.type === 'password'; i.type = ver ? 'text' : 'password'; b.innerHTML = ic(ver ? 'eyeoff' : 'eye'); b.title = ver ? 'Esconder a senha' : 'Mostrar a senha'; b.setAttribute('aria-label', b.title); },
   lgtema: () => { const v = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = v; try { localStorage.setItem('tema', v); } catch (e) { /* ignora */ } const b = $('.lg-tema'); b.innerHTML = ic(v === 'dark' ? 'sun' : 'moon'); b.title = v === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'; b.setAttribute('aria-label', b.title); },
   lglimpa: () => { $('#lgconf').hidden = false; },
