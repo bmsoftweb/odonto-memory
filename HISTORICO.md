@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.1.20 — 04/12/2026
+- E-mails do app (confirmação de cadastro, senha etc.) com novo visual: letra Jost, alinhados à esquerda, nome ODONTOmemory no topo, cores do app no título e no botão, link reserva clicável e rodapé separado.
+
 ## 0.1.19 — 04/12/2026
 - Novo plano "1 mês": pagamento único por Pix, boleto ou cartão, sem renovação; depois de pago dá para comprar outro mês ou assinar, e a cobrança vence no fim do período já pago (migration 006).
 - Assinaturas (mensal, semestral e anual) pagas no Checkout do Asaas só com cartão de crédito (sem débito, Pix ou boleto), renovando sozinhas no mesmo cartão; o webhook liga a assinatura criada no Asaas ao aluno pelo id do Checkout (migration 007).

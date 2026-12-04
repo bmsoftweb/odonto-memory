@@ -59,13 +59,17 @@ export function baseUrl(req: Request): string {
   return `${proto}://${req.get('host')}`;
 }
 
+// Jost vem do Google Fonts; quem não carrega fonte externa (ex.: Gmail) cai no Arial
 const MOLDURA = (titulo: string, corpo: string, link: string, botao: string) => `
-<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#10282b">
-  <h2 style="color:#0b4a50">${titulo}</h2>
-  <p>${corpo}</p>
-  <p style="margin:28px 0"><a href="${link}" style="background:#0b4a50;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none">${botao}</a></p>
-  <p style="font-size:12px;color:#5b6f70">Se o botão não abrir, copie este endereço: ${link}</p>
-  <p style="font-size:12px;color:#5b6f70">ODONTOmemory · BMsoft</p>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;600&display=swap" rel="stylesheet">
+<div style="font-family:Jost,Arial,sans-serif;max-width:520px;margin:0;padding:8px 4px;color:#2f2b45;text-align:left">
+  <div style="font-size:22px;font-weight:600;color:#575176;letter-spacing:.2px"><span style="color:#c76f95">ODONTO</span>memory</div>
+  <div style="width:44px;height:3px;background:#D990AE;border-radius:3px;margin:10px 0 26px"></div>
+  <h1 style="font-size:22px;font-weight:600;color:#575176;margin:0 0 10px">${titulo}</h1>
+  <p style="font-size:15px;line-height:1.6;margin:0 0 26px">${corpo}</p>
+  <a href="${link}" style="display:inline-block;background:#575176;color:#ffffff;font-weight:600;font-size:15px;padding:12px 26px;border-radius:10px;text-decoration:none">${botao}</a>
+  <p style="font-size:12.5px;line-height:1.5;color:#7a7690;margin:26px 0 0">Se o botão não abrir, copie este endereço:<br><a href="${link}" style="color:#575176;word-break:break-all">${link}</a></p>
+  <div style="border-top:1px solid #ECE6DD;margin:26px 0 0;padding-top:12px;font-size:12px;color:#9a96ab">ODONTOmemory · BMsoft</div>
 </div>`;
 
 async function mandar(para: string, assunto: string, html: string, link: string) {
