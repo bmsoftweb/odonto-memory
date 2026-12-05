@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.1.23 — 05/12/2026
+- App em três idiomas (português, inglês e espanhol): bandeiras na tela de login, no menu lateral e em "Minha conta"; a escolha fica guardada no aparelho e o link da homepage abre o app no idioma da página (`?lang=en` / `?lang=es`).
+- Questões, alternativas, comentários, flashcards, resumos, pílulas e nomes das disciplinas vêm traduzidos no idioma escolhido (tabela `traducoes`, migration 008); o que ainda não tem tradução aparece em português.
+- Tradução do conteúdo feita pelo Gemini com o script `scripts/traduzir-conteudo.ts` (retoma de onde parou); questão aprovada na revisão é traduzida automaticamente.
+- A Cúspide IA responde no idioma do aluno; e-mails de cadastro e de nova senha saem no idioma escolhido.
+- Datas e valores no formato do idioma; a tela de planos avisa, em inglês e espanhol, que o pagamento é só no Brasil, em reais e com CPF.
+
 ## 0.1.22 — 04/12/2026
 - Plano "1 mês": o QR Code do Pix é gerado antes de abrir a fatura, para a opção Pix já aparecer na primeira vez.
 

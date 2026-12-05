@@ -1,12 +1,15 @@
 import { pool, lerJson } from './db.js';
+import { hashTexto, mapaTraducoes, traduzirConteudo, type Idioma } from './traducao.js';
 
 /**
  * Conteúdo de estudo (disciplinas, questões, baralhos, resumos, pílulas) no formato que o front usa.
  * Fica em cache por 5 minutos por instância; uma importação limpa o cache.
  */
 let cache: { dados: any; ate: number } | null = null;
+const cacheIdioma = new Map<Idioma, { dados: any; ate: number }>();
 export const limparCacheConteudo = () => {
   cache = null;
+  cacheIdioma.clear();
 };
 
 /** Versão gratuita (fim do teste, sem assinatura): 2 questões por disciplina, 1 baralho e 1 resumo; pílulas inteiras */
@@ -21,9 +24,19 @@ function amostra(d: any) {
   };
 }
 
-export async function carregarConteudo(soAmostra = false) {
-  const dados = await conteudoCompleto();
+export async function carregarConteudo(soAmostra = false, idioma: Idioma = 'pt') {
+  const dados = idioma === 'pt' ? await conteudoCompleto() : await conteudoTraduzido(idioma);
   return soAmostra ? amostra(dados) : dados;
+}
+
+/** Conteúdo em inglês/espanhol: o que ainda não foi traduzido continua em português */
+async function conteudoTraduzido(idioma: Idioma) {
+  const c = cacheIdioma.get(idioma);
+  if (c && c.ate > Date.now()) return c.dados;
+  const [base, mapa] = await Promise.all([conteudoCompleto(), mapaTraducoes(idioma)]);
+  const dados = traduzirConteudo(base, (s) => mapa.get(hashTexto(s)) ?? s);
+  cacheIdioma.set(idioma, { dados, ate: Date.now() + 5 * 60 * 1000 });
+  return dados;
 }
 
 async function conteudoCompleto() {

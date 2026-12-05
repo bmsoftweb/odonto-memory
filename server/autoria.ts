@@ -2,6 +2,7 @@ import type { Express, Request, Response } from 'express';
 import { pool, lerJson } from './db.js';
 import { exigirAdmin, exigirProfessor } from './auth.js';
 import { limparCacheConteudo } from './conteudo.js';
+import { traduzirFaltantes, unidadeQuestao } from './traducao.js';
 
 /**
  * Questões escritas por professores parceiros.
@@ -145,6 +146,12 @@ export function registrarRotasAutoria(app: Express) {
     if (!r.affectedRows) throw erro('A questão não está mais aguardando revisão.', 409);
     if (aprovar) limparCacheConteudo();
     res.json({ ok: true });
+    if (aprovar) {
+      // Traduz a questão publicada para en/es depois de responder (o admin não espera a IA).
+      // ponytail: na Vercel a função pode congelar antes de terminar; o que escapar, o scripts/traduzir-conteudo.ts pega depois.
+      const [q] = await pool.query<any[]>('SELECT * FROM questoes WHERE id = ?', [id]);
+      traduzirFaltantes([unidadeQuestao(paraFront(q[0]))]).then(limparCacheConteudo, (e) => console.error('[tradução]', e.message));
+    }
   }));
 
   // ---------- administrador: quem é professor ----------

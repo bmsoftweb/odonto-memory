@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { pool } from './db.js';
+import { NOME_IDIOMA, type Idioma } from './traducao.js';
 
 /** Cúspide, a tutora com IA (Gemini). Sem GEMINI_API_KEY o front esconde os botões de IA. */
 export const iaConfigurada = () => Boolean(process.env.GEMINI_API_KEY);
@@ -9,9 +10,9 @@ const LIMITE_DIA = () => Number(process.env.IA_LIMITE_DIA) || 60;
 let cliente: GoogleGenAI | null = null;
 const ia = () => (cliente ||= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! }));
 
-const SISTEMA =
-  'Você é a Cúspide, tutora de odontologia do app de estudos ODONTOmemory, para estudantes de graduação, residência e concursos no Brasil. ' +
-  'Responda em português do Brasil, de forma didática, precisa e objetiva. Quando útil, cite a referência clássica do tema ' +
+const SISTEMA = (idioma: Idioma = 'pt') =>
+  'Você é a Cúspide, tutora de odontologia do app de estudos ODONTOmemory, para estudantes de graduação, residência e concursos. ' +
+  `Responda sempre em ${NOME_IDIOMA[idioma]}, de forma didática, precisa e objetiva. Quando útil, cite a referência clássica do tema ` +
   '(por exemplo, classificação AAP/EFP 2017, Malamed, diretriz AHA). Se não tiver certeza, diga. Escreva em texto simples, sem markdown: ' +
   'parágrafos curtos e listas com hífen. Foque no estudo; não oriente o tratamento de um paciente real específico.';
 
@@ -32,7 +33,7 @@ export interface Mensagem {
   content: string;
 }
 
-export async function conversar(alunoId: number, mensagens: Mensagem[], contexto?: string): Promise<string> {
+export async function conversar(alunoId: number, mensagens: Mensagem[], contexto?: string, idioma: Idioma = 'pt'): Promise<string> {
   if (!iaConfigurada()) throw Object.assign(new Error('IA não configurada no servidor (GEMINI_API_KEY).'), { status: 503 });
   const hist = (Array.isArray(mensagens) ? mensagens : [])
     .filter((m) => m && typeof m.content === 'string' && m.content.trim())
@@ -43,7 +44,7 @@ export async function conversar(alunoId: number, mensagens: Mensagem[], contexto
   const r = await ia().models.generateContent({
     model: MODELO(),
     contents: hist,
-    config: { systemInstruction: SISTEMA + (contexto ? `\n\nContexto de estudo do aluno:\n${String(contexto).slice(0, 6000)}` : '') },
+    config: { systemInstruction: SISTEMA(idioma) + (contexto ? `\n\nContexto de estudo do aluno:\n${String(contexto).slice(0, 6000)}` : '') },
   });
   return (r.text || '').trim() || 'Não consegui responder agora. Tente de novo.';
 }
@@ -55,7 +56,7 @@ export interface QuestaoGerada {
   explicacao: string;
 }
 
-export async function questaoParecida(alunoId: number, contexto: string): Promise<QuestaoGerada> {
+export async function questaoParecida(alunoId: number, contexto: string, idioma: Idioma = 'pt'): Promise<QuestaoGerada> {
   if (!iaConfigurada()) throw Object.assign(new Error('IA não configurada no servidor (GEMINI_API_KEY).'), { status: 503 });
   await contarUso(alunoId);
   const r = await ia().models.generateContent({
@@ -64,7 +65,7 @@ export async function questaoParecida(alunoId: number, contexto: string): Promis
       role: 'user',
       parts: [{ text: `Crie UMA questão inédita de múltipla escolha, do mesmo tema e nível desta, sem copiar o enunciado:\n${String(contexto).slice(0, 6000)}\n\nResponda somente com JSON no formato {"enunciado": string, "alternativas": [5 strings], "correta": número de 0 a 4, "explicacao": string}.` }],
     }],
-    config: { systemInstruction: SISTEMA, responseMimeType: 'application/json' },
+    config: { systemInstruction: SISTEMA(idioma), responseMimeType: 'application/json' },
   });
   let v: any = null;
   try {

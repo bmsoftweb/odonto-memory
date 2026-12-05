@@ -4,6 +4,7 @@ import { pool, lerJson } from './db.js';
 import { registrarRotasConta, exigirAluno, exigirAdmin, alunoPublico, trocarSenha } from './auth.js';
 import { carregarConteudo, importarConteudo } from './conteudo.js';
 import { conversar, questaoParecida, iaConfigurada } from './ia.js';
+import { idiomaReq } from './traducao.js';
 import { registrarRotasAutoria } from './autoria.js';
 import { registrarRotasAlunos } from './alunos.js';
 import { acessoDe, exigirAcesso, registrarRotasAssinatura, registrarWebhookAsaas, QUESTOES_DIA_AMOSTRA } from './assinatura.js';
@@ -68,10 +69,10 @@ export function createApp() {
     res.json({ aluno: alunoPublico({ ...res.locals.aluno, nome, objetivo }) });
   }));
 
-  app.get('/api/conteudo', h(async (_req, res) => {
+  app.get('/api/conteudo', h(async (req, res) => {
     res.set('Cache-Control', 'no-cache');
     const { liberado } = await acessoDe(res.locals.aluno);
-    res.json(await carregarConteudo(!liberado));
+    res.json(await carregarConteudo(!liberado, idiomaReq(req)));
   }));
 
   // Progresso do aluno: um JSON único, gravado por "última alteração vence" (campo upd, em ms)
@@ -118,11 +119,11 @@ export function createApp() {
   }));
 
   app.post('/api/ia/chat', exigirAcesso, h(async (req, res) => {
-    res.json({ texto: await conversar(Number(res.locals.aluno.id), req.body?.mensagens, req.body?.contexto) });
+    res.json({ texto: await conversar(Number(res.locals.aluno.id), req.body?.mensagens, req.body?.contexto, idiomaReq(req)) });
   }));
 
   app.post('/api/ia/questao', exigirAcesso, h(async (req, res) => {
-    res.json(await questaoParecida(Number(res.locals.aluno.id), String(req.body?.contexto || '')));
+    res.json(await questaoParecida(Number(res.locals.aluno.id), String(req.body?.contexto || ''), idiomaReq(req)));
   }));
 
   // ==========================================================

@@ -3,6 +3,28 @@ import bcrypt from 'bcryptjs';
 import type { Express, NextFunction, Request, Response } from 'express';
 import { pool } from './db.js';
 import { emailConfigurado, enviarEmail } from './email.js';
+import { idiomaReq, type Idioma } from './traducao.js';
+
+/** Textos dos e-mails por idioma ({nome} e {hora} são trocados na hora de montar) */
+const EMAIL: Record<Idioma, Record<string, string>> = {
+  pt: {
+    cadAssunto: 'Confirme seu cadastro no ODONTOmemory', cadTitulo: 'Olá, {nome}!', cadCorpo: 'Falta só confirmar seu e-mail para começar a estudar.', cadBotao: 'Confirmar e-mail',
+    resAssunto: 'Redefinir sua senha do ODONTOmemory ({hora})', resTitulo: 'Redefinir senha', resCorpo: 'Recebemos um pedido para trocar sua senha. O link vale por 2 horas.', resBotao: 'Criar nova senha',
+    copie: 'Se o botão não abrir, copie este endereço:',
+  },
+  en: {
+    cadAssunto: 'Confirm your ODONTOmemory sign-up', cadTitulo: 'Hi, {nome}!', cadCorpo: 'Just confirm your email to start studying.', cadBotao: 'Confirm email',
+    resAssunto: 'Reset your ODONTOmemory password ({hora})', resTitulo: 'Reset password', resCorpo: 'We received a request to change your password. The link is valid for 2 hours.', resBotao: 'Create new password',
+    copie: 'If the button does not open, copy this address:',
+  },
+  es: {
+    cadAssunto: 'Confirma tu registro en ODONTOmemory', cadTitulo: '¡Hola, {nome}!', cadCorpo: 'Solo falta confirmar tu correo electrónico para empezar a estudiar.', cadBotao: 'Confirmar correo',
+    resAssunto: 'Restablece tu contraseña de ODONTOmemory ({hora})', resTitulo: 'Restablecer contraseña', resCorpo: 'Recibimos una solicitud para cambiar tu contraseña. El enlace es válido por 2 horas.', resBotao: 'Crear nueva contraseña',
+    copie: 'Si el botón no se abre, copia esta dirección:',
+  },
+};
+const txt = (idioma: Idioma, chave: string, vars: Record<string, string> = {}) =>
+  EMAIL[idioma][chave].replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
 
 // ==========================================================
 // Sessão: token "alunoId.expiracao.assinatura" (HMAC-SHA256)
@@ -60,7 +82,7 @@ export function baseUrl(req: Request): string {
 }
 
 // Jost vem do Google Fonts; quem não carrega fonte externa (ex.: Gmail) cai no Arial
-const MOLDURA = (titulo: string, corpo: string, link: string, botao: string) => `
+const MOLDURA = (titulo: string, corpo: string, link: string, botao: string, idioma: Idioma = 'pt') => `
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;600&display=swap" rel="stylesheet">
 <div style="font-family:Jost,Arial,sans-serif;max-width:520px;margin:0;padding:8px 4px;color:#2f2b45;text-align:left">
   <div style="font-size:22px;font-weight:600;color:#575176;letter-spacing:.2px"><span style="color:#c76f95">ODONTO</span>memory</div>
@@ -68,7 +90,7 @@ const MOLDURA = (titulo: string, corpo: string, link: string, botao: string) => 
   <h1 style="font-size:22px;font-weight:600;color:#575176;margin:0 0 10px">${titulo}</h1>
   <p style="font-size:15px;line-height:1.6;margin:0 0 26px">${corpo}</p>
   <a href="${link}" style="display:inline-block;background:#575176;color:#ffffff;font-weight:600;font-size:15px;padding:12px 26px;border-radius:10px;text-decoration:none">${botao}</a>
-  <p style="font-size:12.5px;line-height:1.5;color:#7a7690;margin:26px 0 0">Se o botão não abrir, copie este endereço:<br><a href="${link}" style="color:#575176;word-break:break-all">${link}</a></p>
+  <p style="font-size:12.5px;line-height:1.5;color:#7a7690;margin:26px 0 0">${txt(idioma, 'copie')}<br><a href="${link}" style="color:#575176;word-break:break-all">${link}</a></p>
   <div style="border-top:1px solid #ECE6DD;margin:26px 0 0;padding-top:12px;font-size:12px;color:#9a96ab">ODONTOmemory · BMsoft</div>
 </div>`;
 
@@ -106,7 +128,8 @@ export function registrarRotasConta(app: Express) {
       );
       if (precisaConfirmar) {
         const link = `${baseUrl(req)}/api/confirmar?token=${token}`;
-        await mandar(email, 'Confirme seu cadastro no ODONTOmemory', MOLDURA(`Olá, ${nome.split(' ')[0]}!`, 'Falta só confirmar seu e-mail para começar a estudar.', link, 'Confirmar e-mail'), link);
+        const i = idiomaReq(req);
+        await mandar(email, txt(i, 'cadAssunto'), MOLDURA(txt(i, 'cadTitulo', { nome: nome.split(' ')[0] }), txt(i, 'cadCorpo'), link, txt(i, 'cadBotao'), i), link);
         return res.json({ ok: true, confirmar: true });
       }
       res.json({ ok: true, confirmar: false });
@@ -151,7 +174,8 @@ export function registrarRotasConta(app: Express) {
         const link = `${baseUrl(req)}/#redefinir-${token}`;
         // Hora de Brasília no assunto: cada pedido chega como e-mail novo (o Gmail agrupa assuntos iguais na mesma conversa)
         const hora = new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
-        await mandar(email, `Redefinir sua senha do ODONTOmemory (${hora})`,MOLDURA('Redefinir senha', 'Recebemos um pedido para trocar sua senha. O link vale por 2 horas.', link, 'Criar nova senha'), link);
+        const i = idiomaReq(req);
+        await mandar(email, txt(i, 'resAssunto', { hora }), MOLDURA(txt(i, 'resTitulo'), txt(i, 'resCorpo'), link, txt(i, 'resBotao'), i), link);
       }
       // Mesma resposta exista ou não a conta (não revela quem está cadastrado)
       res.json({ ok: true });
