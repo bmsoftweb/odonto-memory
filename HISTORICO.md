@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.1.25 — 06/12/2026
+- O cadastro grava de qual anúncio o aluno veio (`utm_campaign` e `utm_content`, migration 009); a consulta de cadastros e pagantes por anúncio está no próprio arquivo da migration.
+- Link com `#cadastro` abre direto a janela "Criar conta grátis"; a homepage usa esse link nos botões de começar.
+- Janela de cadastro com link para a política de privacidade.
+- Pixel da Meta preparado (`public/medicao.js`): conta criada e plano escolhido, só com o aceite do aluno; fica desligado até o número do Pixel ser preenchido.
+
 ## 0.1.24 — 06/12/2026
 - Banco com 30.072 questões no ar, todas em português, inglês e espanhol: provas de concursos, residências (USP/FUVEST, UFRGS, UEPA, Unicamp, UFF) e a base MedMCQA traduzida.
 - Gabaritos das provas novas conferidos com o documento oficial: 334 respostas corrigidas e 408 questões tiradas do ar (anuladas, sem gabarito oficial ou com texto que não batia com a prova).

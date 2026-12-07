@@ -907,6 +907,7 @@ function abrirCadastro() {
     <h2>${t('Criar conta grátis')}</h2><p class="lg-sub">${t('Crie sua conta e comece com 14 dias de acesso completo.')}</p>
     <form class="lg-form" data-form="auth" data-modo="cadastro">${campoLg(t('Nome'), 'user', 'type="text" name="nome" required maxlength="120" autocomplete="name" placeholder="' + t('seu nome') + '"') + campoLg(t('E-mail'), 'mail', 'type="email" name="email" required autocomplete="email" placeholder="' + t('seu@email.com') + '"') + campoLg(t('Senha (mínimo 6)'), 'lock', 'type="password" name="senha" required minlength="6" autocomplete="new-password" placeholder="••••••••"', true)
       + `<div class="lg-campo"><span class="lg-rot">${t('Objetivo')}</span><select name="objetivo" aria-label="${t('Objetivo')}"><option value="">${t('Escolha')}</option>${OBJETIVOS.map(o => `<option value="${o}">${t(o)}</option>`).join('')}</select></div>`}
+      <p class="small"><a href="https://www.odontomemory.com.br/privacidade.html" target="_blank" rel="noopener">${t('Como usamos os seus dados')}</a></p>
       <button class="lg-btn"><span>${t('Criar conta')}</span>${ic('arrow')}</button></form>
     <div class="lg-links"><button type="button" class="lg-link" data-act="cadfecha">${t('Já tenho conta: entrar')}</button></div>`;
   d.addEventListener('close', () => d.remove());
@@ -938,7 +939,9 @@ async function enviarAuth(f) {
       try { lembrar ? localStorage.setItem(EMAIL_KEY, fd.email.trim()) : localStorage.removeItem(EMAIL_KEY); } catch (e) { /* ignora */ }
       await entrarNoApp(r.aluno);
     } else if (modoA === 'cadastro') {
-      const r = await api('/cadastro', { method: 'POST', body: fd });
+      const url = new URLSearchParams(location.search); // utm_* do anúncio, repassados pela homepage
+      const r = await api('/cadastro', { method: 'POST', body: { ...fd, utm_campaign: url.get('utm_campaign') || undefined, utm_content: url.get('utm_content') || undefined } });
+      window.medir?.('CompleteRegistration');
       f.closest('dialog').close();
       if (r.confirmar) telaAuth('entrar', { titulo: t('Conta criada'), texto: t('Enviamos um link de confirmação para {email}. Abra o e-mail, clique no link e depois entre com seu e-mail e senha.', { email: fd.email }) });
       else { const l = await api('/login', { method: 'POST', body: { email: fd.email, senha: fd.senha } }); token = l.token; try { localStorage.setItem(TOKEN_KEY, token); } catch (e) { /* ignora */ } await entrarNoApp(l.aluno); }
@@ -1063,10 +1066,10 @@ const ACT = {
     const S = ui.ass, cpfEl = $('#asscpf'), cpf = cpfEl ? cpfEl.value.replace(/\D/g, '') : '';
     if (cpfEl && cpf.length !== 11) { toast(t('Informe o CPF.')); cpfEl.focus(); return; }
     // abre a aba já no clique (o navegador bloqueia janela aberta depois do await) e manda a fatura para ela
-    const aba = window.open('', '_blank');
+    const aba = window.open('', '_blank'), plano = S.dados.planos.find(p => p.id === b.dataset.p);
     S.enviando = b.dataset.p; render();
     api('/assinatura', { method: 'POST', body: { plano: b.dataset.p, cpf } })
-      .then(r => { if (r.fatura_url && aba) aba.location = r.fatura_url; else if (aba) aba.close(); toast(t('Cobrança gerada. Pague a fatura para liberar o acesso.')); })
+      .then(r => { window.medir?.('InitiateCheckout', { value: plano.valor, currency: 'BRL', content_name: plano.id }); if (r.fatura_url && aba) aba.location = r.fatura_url; else if (aba) aba.close(); toast(t('Cobrança gerada. Pague a fatura para liberar o acesso.')); })
       .catch(e => { if (aba) aba.close(); toast(e.message); })
       .finally(() => { S.enviando = ''; S.dados = null; render(); });
   },
@@ -1335,6 +1338,7 @@ setInterval(() => {
     try { const me = await api('/me'); await entrarNoApp(me.aluno); return; }
     catch (e) { if (e.status !== 401) { telaAuth('entrar', { titulo: t('Não foi possível entrar'), texto: e.message, tipo: 'erro' }); return; } }
   }
+  if (h === 'cadastro') { history.replaceState(null, '', location.pathname + location.search); telaAuth('cadastro'); return; } // botões da homepage
   telaAuth('entrar', aviso);
 })();
 }

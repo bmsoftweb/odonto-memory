@@ -126,6 +126,13 @@ export function registrarRotasConta(app: Express) {
         'INSERT INTO alunos (nome, email, senha_hash, objetivo, email_confirmado, token_confirmacao, perfil) VALUES (?, ?, ?, ?, ?, ?, ?)',
         [nome, email, bcrypt.hashSync(senha, 10), objetivo, precisaConfirmar ? 0 : 1, token, ADMINS.includes(email) ? 'admin' : 'aluno'],
       );
+      // Anúncio de origem (migration 009). Separado do INSERT: se falhar, o cadastro vale do mesmo jeito
+      const utm = (k: string) => (typeof req.body?.[k] === 'string' && req.body[k].trim().slice(0, 80)) || null;
+      const campanha = utm('utm_campaign'), anuncio = utm('utm_content');
+      if (campanha || anuncio) {
+        await pool.query('UPDATE alunos SET utm_campaign = ?, utm_content = ? WHERE email = ?', [campanha, anuncio, email])
+          .catch((e) => console.error('[cadastro] origem não gravada:', e.message));
+      }
       if (precisaConfirmar) {
         const link = `${baseUrl(req)}/api/confirmar?token=${token}`;
         const i = idiomaReq(req);
