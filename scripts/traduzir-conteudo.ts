@@ -31,6 +31,7 @@ for (const idioma of idiomas) {
           if (pares.length) break;
           throw new Error('resposta fora do formato');
         } catch (e: any) {
+          if (/spending cap|credits are depleted/.test(e.message)) { lotes.length = 0; falhas++; console.error(`[${idioma}] sem crédito: parando`); break; }
           if (tentativa === 3) {
             // Último recurso: uma unidade por chamada (um item problemático não derruba os outros 7)
             if (lote.length > 1 && e.message === 'resposta fora do formato') { lotes.push(...lote.map((u: any) => [u])); break; }

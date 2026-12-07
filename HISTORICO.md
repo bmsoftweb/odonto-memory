@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.1.24 — 06/12/2026
+- Banco com 30.072 questões no ar, todas em português, inglês e espanhol: provas de concursos, residências (USP/FUVEST, UFRGS, UEPA, Unicamp, UFF) e a base MedMCQA traduzida.
+- Gabaritos das provas novas conferidos com o documento oficial: 334 respostas corrigidas e 408 questões tiradas do ar (anuladas, sem gabarito oficial ou com texto que não batia com a prova).
+- Novos scripts de conteúdo: `extrair-prova.ts` (converte prova e gabarito em PDF), `conferir-gabaritos.ts` (relê só o gabarito e aponta divergências), `corrigir-gabarito.ts` (aplica correções no banco, guardando o estado anterior) e `traduzir-medmcqa.ts`.
+- `importar.ts` ganhou a opção `--publicar` e grava a versão em inglês que vier junto; `traduzir-conteudo.ts` para quando o crédito da IA acaba.
+
 ## 0.1.23 — 05/12/2026
 - App em três idiomas (português, inglês e espanhol): bandeiras na tela de login, no menu lateral e em "Minha conta"; a escolha fica guardada no aparelho e o link da homepage abre o app no idioma da página (`?lang=en` / `?lang=es`).
 - Questões, alternativas, comentários, flashcards, resumos, pílulas e nomes das disciplinas vêm traduzidos no idioma escolhido (tabela `traducoes`, migration 008); o que ainda não tem tradução aparece em português.
