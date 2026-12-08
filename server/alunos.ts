@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import type { Express, Request, Response } from 'express';
 import { pool } from './db.js';
 import { ADMINS, ehAdmin, ehProfessor, exigirAdmin } from './auth.js';
-import { asaasConfigurado, cpfValido, DIAS_TESTE } from './assinatura.js';
+import { cobrancaConfigurada, cpfValido, DIAS_TESTE } from './assinatura.js';
 
 /** Manutenção de alunos pelo administrador (tela "Alunos", aberta pelo indicador "alunos cadastrados") */
 type Rota = (req: Request, res: Response) => Promise<unknown>;
@@ -24,7 +24,7 @@ const CAMPOS = `a.id, a.nome, a.email, a.cpf, a.perfil, a.ativo, a.email_confirm
 
 /** Mesma regra do acessoDe, calculada por linha */
 const publico = (a: any) => {
-  const acesso = !asaasConfigurado() ? 'livre' : ehProfessor(a) ? 'equipe'
+  const acesso = !cobrancaConfigurada() ? 'livre' : ehProfessor(a) ? 'equipe'
     : a.pago_ate && a.pago_ate >= a.hoje ? 'assinatura' : a.hoje < a.teste_ate ? 'teste' : 'amostra';
   return {
     id: String(a.id), nome: a.nome, email: a.email, cpf: a.cpf || '', perfil: ehAdmin(a) ? 'admin' : a.perfil,

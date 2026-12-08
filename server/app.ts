@@ -7,7 +7,7 @@ import { conversar, questaoParecida, iaConfigurada } from './ia.js';
 import { idiomaReq } from './traducao.js';
 import { registrarRotasAutoria } from './autoria.js';
 import { registrarRotasAlunos } from './alunos.js';
-import { acessoDe, exigirAcesso, registrarRotasAssinatura, registrarWebhookAsaas, QUESTOES_DIA_AMOSTRA } from './assinatura.js';
+import { acessoDe, exigirAcesso, registrarRotasAssinatura, registrarWebhookStripe, QUESTOES_DIA_AMOSTRA } from './assinatura.js';
 
 type Rota = (req: Request, res: Response) => Promise<unknown>;
 /** Erros com .status viram a resposta; o resto é 500 */
@@ -38,6 +38,7 @@ async function estatistica(questaoId: string) {
 export function createApp() {
   const app = express();
   app.set('trust proxy', true);
+  registrarWebhookStripe(app); // antes do express.json: precisa do corpo cru
   app.use(express.json({ limit: '10mb' }));
 
   app.get('/api/status', h(async (_req, res) => {
@@ -47,7 +48,6 @@ export function createApp() {
   }));
 
   registrarRotasConta(app);
-  registrarWebhookAsaas(app);
 
   // ==========================================================
   // Daqui para baixo, toda rota /api exige sessão

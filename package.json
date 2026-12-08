@@ -1,7 +1,7 @@
 {
   "name": "odontomemory",
   "private": true,
-  "version": "0.1.25",
+  "version": "0.1.26",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -19,6 +19,7 @@
     "express": "^4.21.2",
     "mysql2": "^3.24.4",
     "nodemailer": "^8.0.11",
+    "stripe": "^23.2.0",
     "vite": "^6.2.3"
   },
   "devDependencies": {

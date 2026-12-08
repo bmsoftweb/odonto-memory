@@ -63,6 +63,5 @@ Admin: `GET /api/admin/resumo`, `POST /api/admin/importar`.
 
 ## Próximos passos sugeridos
 
-- Assinatura (Stripe, como no BM-Odonto) e liberação por plano.
 - Banco de questões grande e revisado; provas na íntegra com licença.
 - Videoaulas.

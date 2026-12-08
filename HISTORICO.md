@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.1.26 — 08/12/2026
+- Cobrança dos alunos passou do Asaas para o Stripe: assinaturas mensal, semestral e anual no cartão, e "1 mês" avulso com as formas de pagamento da configuração própria no Stripe (`STRIPE_CONFIG_AVULSO`).
+- O aluno paga na página do Stripe; o app não pede mais o CPF.
+- Novo botão "Trocar cartão" para quem tem assinatura.
+- Quem assina durante o período grátis, ou com mês avulso ainda valendo, só é cobrado quando o acesso atual termina (faltando menos de 2 dias, cobra na hora e soma os dias que restam).
+- Avisos de pagamento recebidos em `/api/stripe/webhook`, com assinatura conferida (migration 010); variáveis novas: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` e `STRIPE_CONFIG_AVULSO`.
+- Novo `scripts/testar-stripe.ts`, que confere as regras da cobrança sem acessar o Stripe.
+
 ## 0.1.25 — 06/12/2026
 - O cadastro grava de qual anúncio o aluno veio (`utm_campaign` e `utm_content`, migration 009); a consulta de cadastros e pagantes por anúncio está no próprio arquivo da migration.
 - Link com `#cadastro` abre direto a janela "Criar conta grátis"; a homepage usa esse link nos botões de começar.

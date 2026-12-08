@@ -708,8 +708,8 @@ V.assinatura = () => {
   let situacao;
   if (A.motivo === 'livre') situacao = t('A cobrança não está ativada neste servidor: o acesso completo está liberado para todos.');
   else if (A.motivo === 'equipe') situacao = t('Professores e administradores têm acesso completo, sem assinatura.');
-  else if (s && s.status === 'pendente') situacao = t('Aguardando o pagamento do plano <b>{plano}</b> ({valor}).', { plano: esc(t(P.nome)), valor: brl(s.valor) }) + ' ' + (A.motivo === 'assinatura' ? t('Seu acesso já pago continua até <b>{data}</b>; a primeira cobrança vence nessa data.', { data: dataBr(A.pago_ate) }) : t('Assim que o Asaas confirmar, o acesso é liberado.') + (A.motivo === 'teste' ? ' ' + t('Seu teste grátis continua até {data}.', { data: dataBr(diaAntes(A.teste_ate)) }) : ''));
-  else if (A.motivo === 'assinatura') situacao = s.plano === 'avulso' ? t('Mês avulso pago. Acesso até <b>{data}</b>, sem renovação. Para continuar depois disso, compre outro mês ou assine; a cobrança só vence nessa data.', { data: dataBr(A.pago_ate) })
+  else if (s && s.status === 'pendente') situacao = t('Aguardando o pagamento do plano <b>{plano}</b> ({valor}).', { plano: esc(t(P.nome)), valor: brl(s.valor) }) + ' ' + (A.motivo === 'assinatura' ? t('Seu acesso já pago continua até <b>{data}</b>; o novo período começa nessa data.', { data: dataBr(A.pago_ate) }) : t('Assim que o Stripe confirmar, o acesso é liberado.') + (A.motivo === 'teste' ? ' ' + t('Seu teste grátis continua até {data}.', { data: dataBr(diaAntes(A.teste_ate)) }) : ''));
+  else if (A.motivo === 'assinatura') situacao = s.plano === 'avulso' ? t('Mês avulso pago. Acesso até <b>{data}</b>, sem renovação. Para continuar depois disso, compre outro mês ou assine; o novo período só começa nessa data.', { data: dataBr(A.pago_ate) })
     : s.status === 'cancelada' ? t('Assinatura cancelada. Seu acesso continua até <b>{data}</b>. Assinando de novo, a primeira cobrança só vence nessa data.', { data: dataBr(A.pago_ate) })
     : s.status === 'atrasada' ? t('Pagamento em atraso. Acesso até <b>{data}</b>; pague a fatura para não perder o acesso.', { data: dataBr(s.valido_ate) })
     : t('Plano <b>{plano}</b> ativo ({valor}). Acesso garantido até <b>{data}</b>; renova automaticamente.', { plano: esc(t(P.nome)), valor: brl(s.valor), data: dataBr(s.valido_ate) });
@@ -719,10 +719,9 @@ V.assinatura = () => {
   const podeAssinar = D.cobranca && ['teste', 'amostra', 'assinatura'].includes(A.motivo) && (!s || s.plano === 'avulso' || s.status === 'pendente' || s.status === 'cancelada');
   const podeCancelar = s && s.plano !== 'avulso' && ['ativa', 'atrasada'].includes(s.status);
   main.innerHTML = head + `<section class="card"><h2>${t('Situação')}</h2><p style="margin-top:8px">${situacao}</p>
-    ${fatura || podeCancelar ? `<div class="row" style="margin-top:14px">${fatura}${podeCancelar ? (S.conf ? `<span class="confirm"><span>${t('Cancelar a renovação? O acesso continua até o fim do período pago.')}</span><button type="button" class="btn sm" style="color:var(--err)" data-act="asscancelaok">${t('Cancelar assinatura')}</button><button type="button" class="btn sm" data-act="asscancelano">${t('Voltar')}</button></span>` : `<button type="button" class="btn ghost" style="color:var(--err)" data-act="asscancela">${t('Cancelar assinatura')}</button>`) : ''}</div>` : ''}</section>
-  ${podeAssinar ? `<section class="sec"><h2>${s && s.status === 'pendente' ? t('Trocar de plano') : t('Escolha seu plano')}</h2><p class="small" style="margin:4px 0 12px">${t('Pagamento na página segura do Asaas. As assinaturas são no cartão de crédito, renovam sozinhas no mesmo cartão e podem ser canceladas quando quiser; o mês avulso é pago uma vez só, por Pix, boleto ou cartão.')}</p>
-    ${D.temCpf ? '' : `<label class="f" style="max-width:260px;margin-bottom:14px">${t('CPF (exigido para emitir a cobrança)')}<input type="text" id="asscpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" required></label>`}
-    <div class="planos">${D.planos.map(p => `<div class="card plano"><h3>${esc(t(p.nome))}</h3><p class="preco">${brl(p.valor)}</p><p class="small">${p.id === 'avulso' ? t('pagamento único, não renova · Pix, boleto ou cartão') : (p.meses === 1 ? t('por mês') : t('a cada {n} meses · equivale a {v}/mês', { n: p.meses, v: brl(p.valor / p.meses) })) + ' · ' + t('cartão de crédito, renova sozinho')}</p>
+    ${fatura || podeCancelar ? `<div class="row" style="margin-top:14px">${fatura}${podeCancelar ? `<button type="button" class="btn" data-act="asscartao">${t('Trocar cartão')}</button>` : ''}${podeCancelar ? (S.conf ? `<span class="confirm"><span>${t('Cancelar a renovação? O acesso continua até o fim do período pago.')}</span><button type="button" class="btn sm" style="color:var(--err)" data-act="asscancelaok">${t('Cancelar assinatura')}</button><button type="button" class="btn sm" data-act="asscancelano">${t('Voltar')}</button></span>` : `<button type="button" class="btn ghost" style="color:var(--err)" data-act="asscancela">${t('Cancelar assinatura')}</button>`) : ''}</div>` : ''}</section>
+  ${podeAssinar ? `<section class="sec"><h2>${s && s.status === 'pendente' ? t('Trocar de plano') : t('Escolha seu plano')}</h2><p class="small" style="margin:4px 0 12px">${t('Pagamento na página segura do Stripe. As assinaturas são no cartão de crédito, renovam sozinhas e podem ser canceladas quando quiser; o mês avulso é pago uma vez só, na hora, e começa a contar no fim do seu período atual. Faltando menos de 2 dias para o fim do período, a assinatura também é cobrada na hora e os dias restantes são somados.')}</p>
+    <div class="planos">${D.planos.map(p => `<div class="card plano"><h3>${esc(t(p.nome))}</h3><p class="preco">${brl(p.valor)}</p><p class="small">${p.id === 'avulso' ? t('pagamento único, não renova') : (p.meses === 1 ? t('por mês') : t('a cada {n} meses · equivale a {v}/mês', { n: p.meses, v: brl(p.valor / p.meses) })) + ' · ' + t('cartão de crédito, renova sozinho')}</p>
       <button type="button" class="btn ${p.id === 'anual' ? 'pri' : ''}" data-act="assina" data-p="${p.id}" ${S.enviando ? 'disabled' : ''}>${S.enviando === p.id ? t('Gerando cobrança…') : s && s.plano === p.id && s.status === 'pendente' ? t('Gerar nova fatura') : p.id === 'avulso' ? t('Comprar 1 mês') : t('Assinar')}</button></div>`).join('')}</div></section>` : ''}
   ${D.pagamentos.length ? `<section class="sec card"><h2>${t('Pagamentos')}</h2><table class="stack" style="margin-top:10px"><thead><tr><th style="text-align:center">${t('Vencimento')}</th><th style="text-align:right">${t('Valor')}</th><th>${t('Forma')}</th><th>${t('Situação')}</th><th style="text-align:center">${t('Pago em')}</th><th></th></tr></thead><tbody>${D.pagamentos.map(p => `<tr><td style="text-align:center">${dataBr(p.vencimento)}</td><td class="num">${brl(p.valor)}</td><td>${t(({ PIX: 'Pix', BOLETO: 'Boleto', CREDIT_CARD: 'Cartão' })[p.forma] || '—')}</td><td>${t(({ PENDING: 'Aguardando', RECEIVED: 'Pago', CONFIRMED: 'Pago', RECEIVED_IN_CASH: 'Pago', OVERDUE: 'Vencido', REFUNDED: 'Estornado' })[p.status] || esc(p.status))}</td><td style="text-align:center">${dataBr(p.pago_em)}</td><td style="text-align:right">${p.fatura_url ? `<a href="${esc(p.fatura_url)}" target="_blank" rel="noopener">${t('Fatura')}</a>` : ''}</td></tr>`).join('')}</tbody></table></section>` : ''}`;
 };
@@ -1062,13 +1061,16 @@ const ACT = {
     api('/assinatura/cancelar', { method: 'POST' }).then(() => { toast(t('Assinatura cancelada. O acesso continua até o fim do período pago.')); })
       .catch(e => toast(e.message)).finally(() => { ui.ass.conf = false; ui.ass.dados = null; render(); });
   },
+  asscartao: () => {
+    const aba = window.open('', '_blank');
+    api('/assinatura/cartao', { method: 'POST' }).then(r => { if (aba) aba.location = r.url; }).catch(e => { if (aba) aba.close(); toast(e.message); });
+  },
   assina: b => {
-    const S = ui.ass, cpfEl = $('#asscpf'), cpf = cpfEl ? cpfEl.value.replace(/\D/g, '') : '';
-    if (cpfEl && cpf.length !== 11) { toast(t('Informe o CPF.')); cpfEl.focus(); return; }
+    const S = ui.ass;
     // abre a aba já no clique (o navegador bloqueia janela aberta depois do await) e manda a fatura para ela
     const aba = window.open('', '_blank'), plano = S.dados.planos.find(p => p.id === b.dataset.p);
     S.enviando = b.dataset.p; render();
-    api('/assinatura', { method: 'POST', body: { plano: b.dataset.p, cpf } })
+    api('/assinatura', { method: 'POST', body: { plano: b.dataset.p } })
       .then(r => { window.medir?.('InitiateCheckout', { value: plano.valor, currency: 'BRL', content_name: plano.id }); if (r.fatura_url && aba) aba.location = r.fatura_url; else if (aba) aba.close(); toast(t('Cobrança gerada. Pague a fatura para liberar o acesso.')); })
       .catch(e => { if (aba) aba.close(); toast(e.message); })
       .finally(() => { S.enviando = ''; S.dados = null; render(); });
@@ -1223,7 +1225,6 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.f === 'busca') { ui.q.f.busca = t.value; ui.q.pagina = 1; listaQ(); }
-  if (t.id === 'asscpf') { const d = t.value.replace(/\D/g, '').slice(0, 11); t.value = d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2'); }
   if (t.dataset.chg === 'fcbusca') { ui.fc.busca = t.value; const pos = t.selectionStart; render(); const n = $('[data-chg="fcbusca"]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
 });
 document.addEventListener('change', e => {
