@@ -103,6 +103,18 @@ async function mandar(para: string, assunto: string, html: string, link: string)
   await enviarEmail({ para, assunto, html, nomeRemetente: 'ODONTOmemory' });
 }
 
+/** (Re)envia o link de confirmação; reaproveita o token pendente para o link do e-mail anterior continuar valendo */
+async function enviarConfirmacao(req: Request, aluno: { id: number; email: string; nome: string; token_confirmacao?: string | null }) {
+  let token = aluno.token_confirmacao;
+  if (!token) {
+    token = novoToken();
+    await pool.query('UPDATE alunos SET token_confirmacao = ? WHERE id = ?', [token, aluno.id]);
+  }
+  const link = `${baseUrl(req)}/api/confirmar?token=${token}`;
+  const i = idiomaReq(req);
+  await mandar(aluno.email, txt(i, 'cadAssunto'), MOLDURA(txt(i, 'cadTitulo', { nome: aluno.nome.split(' ')[0] }), txt(i, 'cadCorpo'), link, txt(i, 'cadBotao'), i), link);
+}
+
 /** Rotas públicas de conta: cadastro, confirmação, login, esqueci a senha, redefinir */
 export function registrarRotasConta(app: Express) {
   app.post('/api/cadastro', async (req: Request, res: Response) => {
@@ -115,14 +127,20 @@ export function registrarRotasConta(app: Express) {
       if (!emailValido(email)) return res.status(400).json({ error: 'E-mail inválido.' });
       if (senha.length < 6) return res.status(400).json({ error: 'A senha precisa ter pelo menos 6 caracteres.' });
 
-      const [existe] = await pool.query<any[]>('SELECT id, email_confirmado FROM alunos WHERE email = ?', [email]);
+      const [existe] = await pool.query<any[]>('SELECT id, nome, email, senha_hash, email_confirmado, token_confirmacao FROM alunos WHERE email = ?', [email]);
       if (existe.length) {
-        return res.status(409).json({ error: existe[0].email_confirmado ? 'Já existe uma conta com este e-mail. Entre ou use "Esqueci a senha".' : 'Este e-mail já foi cadastrado e aguarda confirmação. Veja sua caixa de entrada.' });
+        const a = existe[0];
+        if (a.email_confirmado) return res.status(409).json({ error: 'Já existe uma conta com este e-mail. Entre ou use "Esqueci a senha".' });
+        // Cadastrou de novo com a mesma senha e ainda não confirmou: manda o link outra vez.
+        // Só com a senha certa, para ninguém disparar e-mails para o endereço de outra pessoa
+        if (!bcrypt.compareSync(senha, a.senha_hash)) return res.status(409).json({ error: 'Este e-mail já foi cadastrado e aguarda confirmação. Para receber o link de novo, entre com seu e-mail e senha.' });
+        await enviarConfirmacao(req, a);
+        return res.json({ ok: true, confirmar: true });
       }
       // Sem SMTP (desenvolvimento) a conta já nasce confirmada, senão ninguém conseguiria entrar
       const precisaConfirmar = emailConfigurado() || process.env.EXIGIR_CONFIRMACAO === 'true';
       const token = precisaConfirmar ? novoToken() : null;
-      await pool.query(
+      const [ins] = await pool.query<any>(
         'INSERT INTO alunos (nome, email, senha_hash, objetivo, email_confirmado, token_confirmacao, perfil) VALUES (?, ?, ?, ?, ?, ?, ?)',
         [nome, email, bcrypt.hashSync(senha, 10), objetivo, precisaConfirmar ? 0 : 1, token, ADMINS.includes(email) ? 'admin' : 'aluno'],
       );
@@ -134,9 +152,7 @@ export function registrarRotasConta(app: Express) {
           .catch((e) => console.error('[cadastro] origem não gravada:', e.message));
       }
       if (precisaConfirmar) {
-        const link = `${baseUrl(req)}/api/confirmar?token=${token}`;
-        const i = idiomaReq(req);
-        await mandar(email, txt(i, 'cadAssunto'), MOLDURA(txt(i, 'cadTitulo', { nome: nome.split(' ')[0] }), txt(i, 'cadCorpo'), link, txt(i, 'cadBotao'), i), link);
+        await enviarConfirmacao(req, { id: ins.insertId, nome, email, token_confirmacao: token });
         return res.json({ ok: true, confirmar: true });
       }
       res.json({ ok: true, confirmar: false });
@@ -163,7 +179,11 @@ export function registrarRotasConta(app: Express) {
       const a = rows[0];
       if (!a || !bcrypt.compareSync(senha, a.senha_hash)) return res.status(401).json({ error: 'E-mail ou senha incorretos.' });
       if (!a.ativo) return res.status(401).json({ error: 'Conta desativada. Fale com o suporte.' });
-      if (!a.email_confirmado) return res.status(401).json({ error: 'Confirme o cadastro pelo link que enviamos ao seu e-mail.' });
+      if (!a.email_confirmado) {
+        // Senha certa e conta sem confirmar: o link volta a ser enviado a cada tentativa
+        await enviarConfirmacao(req, a);
+        return res.status(401).json({ error: 'Falta confirmar seu e-mail. Enviamos o link de novo: abra o e-mail (veja também o spam), clique no link e entre de novo.' });
+      }
       await pool.query('UPDATE alunos SET ultimo_acesso = NOW() WHERE id = ?', [a.id]);
       res.json({ token: emitirToken(a.id), aluno: alunoPublico(a) });
     } catch (err: any) {

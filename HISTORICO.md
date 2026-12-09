@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.1.27 — 09/12/2026
+- Reenvio da confirmação do cadastro: quem ainda não confirmou o e-mail e entra com a senha certa recebe o link de novo, com o aviso para olhar também o spam.
+- Cadastrar de novo com o mesmo e-mail e a mesma senha também reenvia o link (resolve o caso de o primeiro envio ter falhado); com outra senha, o app só orienta a entrar, para ninguém disparar e-mails ao endereço de outra pessoa.
+- O link reenviado é o mesmo do primeiro e-mail, que continua valendo.
+
 ## 0.1.26 — 08/12/2026
 - Cobrança dos alunos passou do Asaas para o Stripe: assinaturas mensal, semestral e anual no cartão, e "1 mês" avulso com as formas de pagamento da configuração própria no Stripe (`STRIPE_CONFIG_AVULSO`).
 - O aluno paga na página do Stripe; o app não pede mais o CPF.

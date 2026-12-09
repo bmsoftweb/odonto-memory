@@ -235,6 +235,8 @@
  "Esta questão está em revisão. Se salvar como rascunho, ela sai da fila de revisão.": "This question is under review. If you save it as a draft, it leaves the review queue.",
  "Estado inválido.": "Invalid state.",
  "Este e-mail já foi cadastrado e aguarda confirmação. Veja sua caixa de entrada.": "This email is already registered and awaiting confirmation. Check your inbox.",
+ "Este e-mail já foi cadastrado e aguarda confirmação. Para receber o link de novo, entre com seu e-mail e senha.": "This email is already registered and awaiting confirmation. To get the link again, sign in with your email and password.",
+ "Falta confirmar seu e-mail. Enviamos o link de novo: abra o e-mail (veja também o spam), clique no link e entre de novo.": "Your email is not confirmed yet. We sent the link again: open the email (check your spam folder too), click the link and sign in again.",
  "Este link de confirmação é inválido ou já foi usado. Se a conta já foi confirmada, é só entrar.": "This confirmation link is invalid or has already been used. If the account is already confirmed, just log in.",
  "Estornado": "Refunded",
  "Estudar": "Study",
