@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import type { Express, Request, Response } from 'express';
 import { pool } from './db.js';
 import { ADMINS, ehAdmin, ehProfessor, exigirAdmin } from './auth.js';
-import { cobrancaConfigurada, cpfValido, DIAS_TESTE } from './assinatura.js';
+import { cobrancaConfigurada, cpfValido, fimTesteSql } from './assinatura.js';
 
 /** Manutenção de alunos pelo administrador (tela "Alunos", aberta pelo indicador "alunos cadastrados") */
 type Rota = (req: Request, res: Response) => Promise<unknown>;
@@ -18,7 +18,7 @@ const erro = (msg: string, status = 400) => Object.assign(new Error(msg), { stat
 
 const CAMPOS = `a.id, a.nome, a.email, a.cpf, a.perfil, a.ativo, a.email_confirmado,
   DATE_FORMAT(a.criado_em, '%Y-%m-%d %H:%i') AS criado_em, DATE_FORMAT(a.ultimo_acesso, '%Y-%m-%d %H:%i') AS ultimo_acesso,
-  DATE_FORMAT(DATE_ADD(DATE(a.criado_em), INTERVAL ${DIAS_TESTE} DAY), '%Y-%m-%d') AS teste_ate,
+  ${fimTesteSql('a.criado_em')} AS teste_ate,
   DATE_FORMAT((SELECT MAX(s.valido_ate) FROM assinaturas s WHERE s.aluno_id = a.id), '%Y-%m-%d') AS pago_ate,
   DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS hoje`;
 

@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 0.1.28 — 10/12/2026
+- Teste grátis passou de 14 para 7 dias. Quem se cadastrou antes de 10/12/2026 às 08:35 continua com os 14 dias.
+- Janela de cadastro com o novo prazo, em português, inglês e espanhol.
+
 ## 0.1.27 — 09/12/2026
 - Reenvio da confirmação do cadastro: quem ainda não confirmou o e-mail e entra com a senha certa recebe o link de novo, com o aviso para olhar também o spam.
 - Cadastrar de novo com o mesmo e-mail e a mesma senha também reenvia o link (resolve o caso de o primeiro envio ter falhado); com outra senha, o app só orienta a entrar, para ninguém disparar e-mails ao endereço de outra pessoa.

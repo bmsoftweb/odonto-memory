@@ -903,7 +903,7 @@ function abrirCadastro() {
   const d = document.createElement('dialog');
   d.className = 'modal-cad';
   d.innerHTML = `<button type="button" class="mcad-x" data-act="cadfecha" title="${t('Fechar')}" aria-label="${t('Fechar')}">${ic('x')}</button>
-    <h2>${t('Criar conta grátis')}</h2><p class="lg-sub">${t('Crie sua conta e comece com 14 dias de acesso completo.')}</p>
+    <h2>${t('Criar conta grátis')}</h2><p class="lg-sub">${t('Crie sua conta e comece com 7 dias de acesso completo.')}</p>
     <form class="lg-form" data-form="auth" data-modo="cadastro">${campoLg(t('Nome'), 'user', 'type="text" name="nome" required maxlength="120" autocomplete="name" placeholder="' + t('seu nome') + '"') + campoLg(t('E-mail'), 'mail', 'type="email" name="email" required autocomplete="email" placeholder="' + t('seu@email.com') + '"') + campoLg(t('Senha (mínimo 6)'), 'lock', 'type="password" name="senha" required minlength="6" autocomplete="new-password" placeholder="••••••••"', true)
       + `<div class="lg-campo"><span class="lg-rot">${t('Objetivo')}</span><select name="objetivo" aria-label="${t('Objetivo')}"><option value="">${t('Escolha')}</option>${OBJETIVOS.map(o => `<option value="${o}">${t(o)}</option>`).join('')}</select></div>`}
       <p class="small"><a href="https://www.odontomemory.com.br/privacidade.html" target="_blank" rel="noopener">${t('Como usamos os seus dados')}</a></p>

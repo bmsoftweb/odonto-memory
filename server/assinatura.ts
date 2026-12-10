@@ -10,11 +10,16 @@ import { idiomaReq } from './traducao.js';
  * Assinaturas (mensal, semestral, anual) só no cartão, com renovação automática. O "1 mês" avulso é um pagamento único,
  * nas formas da configuração STRIPE_CONFIG_AVULSO (cartão, boleto e Pix).
  * O webhook do Stripe libera o acesso quando o pagamento entra.
- * Regra de acesso: equipe (professor/admin) sempre; aluno com assinatura válida; 14 dias de teste desde o cadastro;
+ * Regra de acesso: equipe (professor/admin) sempre; aluno com assinatura válida; 7 dias de teste desde o cadastro (14 para quem se cadastrou antes de TESTE_7_DIAS_DESDE);
  * depois disso, amostra (parte do conteúdo, 10 questões por dia, sem IA).
  * Sem STRIPE_SECRET_KEY no .env a cobrança fica desligada e todos têm acesso completo.
  */
-export const DIAS_TESTE = 14;
+export const DIAS_TESTE = 7;
+/** Cadastros anteriores a este instante (Brasília) mantêm os 14 dias de teste da época */
+const TESTE_7_DIAS_DESDE = '2026-12-10 08:35:00';
+/** Expressão SQL com o último dia do teste (exclusive), para a coluna criado_em informada */
+export const fimTesteSql = (col: string) =>
+  `DATE_FORMAT(DATE_ADD(DATE(${col}), INTERVAL IF(${col} < '${TESTE_7_DIAS_DESDE}', 14, ${DIAS_TESTE}) DAY), '%Y-%m-%d')`;
 export const QUESTOES_DIA_AMOSTRA = 10;
 
 /** Preço em reais; `meses` é quanto um pagamento libera. "avulso" é cobrança única, sem renovação */
@@ -70,7 +75,7 @@ export async function acessoDe(a: any): Promise<Acesso> {
   if (!cobrancaConfigurada()) return { liberado: true, motivo: 'livre' };
   if (ehProfessor(a)) return { liberado: true, motivo: 'equipe' };
   const [[d]] = await pool.query<any[]>(
-    `SELECT DATE_FORMAT(DATE_ADD(DATE(criado_em), INTERVAL ${DIAS_TESTE} DAY), '%Y-%m-%d') AS teste_ate, DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS hoje FROM alunos WHERE id = ?`,
+    `SELECT ${fimTesteSql('criado_em')} AS teste_ate, DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS hoje FROM alunos WHERE id = ?`,
     [a.id],
   );
   const [ass] = await pool.query<any[]>(
